@@ -1,0 +1,9 @@
+# OpenRig's launch files: local to this machine, never committed
+/CLAUDE.md
+/.mcp.json
+/.openrig/
+/.claude/
+
+# local test logs (show the phone's state) and Python caches
+logs/
+__pycache__/
