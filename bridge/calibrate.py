@@ -24,7 +24,7 @@ import sys
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "uxtouch-hid.sock")
+SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "ux-glass-hid.sock")
 ASPECT = 1179 / 2556          # iPhone 6.1" class width/height; checked against capture
 TITLE_BAR = 30                # UxPlay window decoration height in the crop
 

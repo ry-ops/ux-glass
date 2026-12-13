@@ -30,7 +30,7 @@ calibration, no acceleration handling.
   pairs, subscribes to every report and then ignores all pointer input. That
   was the whole failure in rounds 1–2.
 - Pair once with "uxtouch" in Settings › Bluetooth. Afterwards the phone lists
-  the PC as "m0n0" (the adapter name) and reconnects by itself whenever the
+  the PC under its Bluetooth name (the adapter alias) and reconnects by itself whenever the
   daemon starts (~0.5 s), re-reading a changed report map without re-pairing.
 
 ## Approach and HID descriptor
@@ -83,7 +83,7 @@ shows up as exactly this kind of equal scale on both axes. That makes a
 measurement artefact likely, but this method can't separate it from a true
 error. Resolution: the phone image was ~680 mirror pixels tall, so 1 pixel is
 ~0.15% of the screen height. This was one run with one capture per point; it
-wasn't repeated. The phone, reported by ry-ops afterwards, is an iPhone 17 Pro
+wasn't repeated. The phone, reported afterwards, is an iPhone 17 Pro
 Max: 1320×2868 px, 440×956 pt (iOS version not recorded). The measurement
 assumed aspect 1179/2556, which is 0.2% wider than the real 1320/2868, so the
 grid numbers stand to within that. The relative mouse's 393×852 pt was wrong
@@ -139,7 +139,7 @@ screen width, was hit on the first try, which confirms ≤~5%, not 0.5%.
 | Change | Status | Revert |
 |---|---|---|
 | GATT application + LE advertisement, registered by `uxhid.py` | only while it runs | stop `uxhid.py` |
-| BlueZ bond with the iPhone (`<phone-address>`) in `/var/lib/bluetooth` | kept | `bluetoothctl remove <phone-address>`; phone: Forget "m0n0" |
+| BlueZ bond with the iPhone (`<phone-address>`) in `/var/lib/bluetooth` | kept | `bluetoothctl remove <phone-address>`; phone: Forget this PC in Bluetooth settings |
 | bluetoothd config / unit / plugins | **unchanged** | — |
 
 No other device was paired with the PC, so none lost its pairing when bluetoothd
@@ -168,7 +168,7 @@ were deleted after each session.
   custom gestures, keyboard shortcuts (Cmd+H, Cmd+Space). Needs a test.
 - Only portrait, the Home Screen, App Library, Notes and Settings were exercised.
   Landscape mapping (rotation) is untested.
-- The mirror and Bluetooth share the Intel 8265 combo chip. One mirror freeze was
+- The mirror and Bluetooth share one Intel Wi-Fi/Bluetooth combo chip. One mirror freeze was
   seen during round 1; no link to Bluetooth is established.
 - Mode `all` still includes the touch-screen collection, which had no visible
   effect in the one test. Slice 2 can drop it (mode `abs` plus the wheel, or

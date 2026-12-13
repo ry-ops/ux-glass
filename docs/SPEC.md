@@ -22,27 +22,21 @@ Two parts:
 
 ## Host facts (verified 2026-12-13)
 
-- Ubuntu 26.04, KDE Plasma on Wayland, Intel UHD 620.
-- Bluetooth: Intel 8265 (8087:0a2b), BlueZ 5.85, adapter powered, alias `m0n0`.
-- UxPlay 1.73 from apt works. `~/.uxplayrc`: `n m0n0`, `nh`, `p`, `avdec`
-  (software decode required; VA-API froze). Black bars were resolved by the person
-  (window resize or `-s 1080x1920`).
+- Tested on: Ubuntu 26.04, KDE Plasma 6 on Wayland, an Intel laptop with an Intel
+  Wi-Fi/Bluetooth combo card, BlueZ 5.85, UxPlay 1.73 from apt, iPhone 17 Pro Max.
+- UxPlay needed software decoding there (`avdec` in `~/.uxplayrc`); VA-API froze.
 - Launching UxPlay from an agent shell needs the desktop session environment
   (WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS, XDG_SESSION_TYPE from plasmashell);
   without it the window stopped refreshing.
-- Upstream: https://github.com/FDH2/UxPlay (GPL-3.0). uxtouch is GPL-3.0 too.
-- `~/projects` is root-owned; the project lives at `~/uxtouch`.
+- Upstream: https://github.com/FDH2/UxPlay (GPL-3.0). ux-glass is GPL-3.0 too.
 
 ## Repository
 
-Decision 2026-12-13 (ry-ops): uxtouch is a **standalone** project, not a UxPlay
-fork. Private GitHub repo `ry-ops/uxtouch` (never public, never pushed anywhere
-else), local repo `~/uxtouch`, GPL-3.0. It holds only uxtouch's own code (bridge,
-overlay, docs) and runs against stock UxPlay 1.73 from apt with `~/.uxplayrc`
-unchanged; no UxPlay source in it.
-
-The UxPlay clone used during Slice 1 is kept at `~/uxtouch-uxplay-ref` (remote
-`upstream` = FDH2/UxPlay) for the fork option.
+Decision 2026-12-13: a **standalone** project (first named uxtouch, now
+ux-glass), not a UxPlay fork. GPL-3.0. It holds only its own code (bridge,
+overlay, docs) and runs against stock UxPlay from apt with the user's
+`~/.uxplayrc` unchanged; no UxPlay source in it. Forking UxPlay stays an option
+for later.
 
 ## Slice 1 — spike: can the PC drive the iPhone pointer precisely? (do this first)
 
@@ -72,7 +66,7 @@ covers the mirror's content area and follows it (KWin script), with a toggle to
 step aside. Pointer and clicks go out as the absolute mouse (0.5% measured), the
 wheel as scroll, keys as keyboard reports, with common Cmd shortcuts. Known gaps
 from Slice 1: iOS ignores the touch-screen device and doesn't treat mouse drags as
-swipes. Done when ry-ops can click, type and scroll in the mirror window and it acts
+swipes. Done when the user can click, type and scroll in the mirror window and it acts
 on the phone. See `overlay/README.md`. Since then it is one app, ux-glass (see the top-level README).
 
 ## Out of scope

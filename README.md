@@ -15,6 +15,17 @@ Over the mirror it lays a rounded, phone-shaped frame that owns the mouse and
 keyboard. A tray icon holds the menu: Help, step aside, landscape, start on
 login, and Quit.
 
+## Status and limits
+
+Experimental: expect rough edges.
+- **KDE Plasma 6 on Wayland only.** Following the mirror window, framing it and
+  stepping aside are done with KWin scripts.
+- **Tested on one iPhone** (17 Pro Max, iOS with AssistiveTouch) and one PC.
+- **Not tested yet:** landscape with a rotated phone, and start on login.
+- The phone's keyboard layout is assumed to be US.
+- iOS ignores touch-screen input from Bluetooth devices, so everything goes
+  through the AssistiveTouch pointer (see `docs/spike-findings.md`).
+
 ## Install
 
 Needs: `uxplay`, `python3-pyqt6`, `python3-dbus` and `python3-gi`; KDE Plasma
@@ -53,3 +64,7 @@ iPhone 17 Pro Max.
 History: this started as "uxtouch". The Slice 1 and 2 commits are kept.
 
 License: GPL-3.0 (see `LICENSE`).
+
+ux-glass is not affiliated with or endorsed by Apple Inc. iPhone, AirPlay and
+AssistiveTouch are trademarks of Apple Inc. UxPlay is a separate project
+(https://github.com/FDH2/UxPlay).

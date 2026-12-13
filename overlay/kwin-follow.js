@@ -4,7 +4,7 @@
 //
 // - keeps the overlay over the UxPlay mirror window ("GStreamer"), above it,
 //   hidden when the mirror is minimised or gone, or while stepped aside;
-// - frame mode (ry-ops approved 2026-12-13): removes the mirror's title bar and
+// - frame mode (the default): removes the mirror's title bar and
 //   sizes it to the phone's aspect (no black bars); the overlay is BEZEL px larger
 //   on each side and draws a rounded bezel. Dragging the bezel moves the overlay
 //   and the mirror follows it; resizing keeps the phone's aspect;

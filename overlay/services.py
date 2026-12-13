@@ -53,6 +53,19 @@ def single_instance():
     return f
 
 
+def bluetooth_name(adapter="/org/bluez/hci0"):
+    """The name the phone shows for this PC (the BlueZ adapter alias), or None."""
+    try:
+        r = subprocess.run(["busctl", "--system", "get-property", "org.bluez", adapter,
+                            "org.bluez.Adapter1", "Alias"], capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    out = r.stdout.strip()                     # s "name"
+    if r.returncode != 0 or not out.startswith('s "'):
+        return None
+    return out[3:-1] or None
+
+
 def foreign_bridge():
     """PIDs of running bridges (python running uxhid.py), not editors or pagers."""
     pids = []

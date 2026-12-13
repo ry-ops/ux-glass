@@ -43,7 +43,7 @@ AGENT_IFACE = "org.bluez.Agent1"
 AGENT_MGR = "org.bluez.AgentManager1"
 
 APP_PATH = "/org/uxtouch/hid"
-SOCK_PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "uxtouch-hid.sock")
+SOCK_PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "ux-glass-hid.sock")
 
 
 def log(*a):
@@ -492,14 +492,30 @@ def demo(dev, cmds, seconds):
     log("demo: done")
 
 
+def check_socket_dir():
+    """The control socket lives only in a private runtime dir, never /tmp. Checked
+    in main() before anything is advertised or any file is touched."""
+    rdir = os.path.dirname(SOCK_PATH)
+    try:
+        st = os.stat(rdir)
+    except OSError as e:
+        sys.exit(f"control socket dir {rdir}: {e.strerror}; set XDG_RUNTIME_DIR to your runtime dir")
+    if st.st_uid != os.getuid() or st.st_mode & 0o077:
+        sys.exit(f"{rdir} isn't private to this user; set XDG_RUNTIME_DIR to your runtime dir")
+
+
 def serve(cmds):
     try:
         os.unlink(SOCK_PATH)
     except FileNotFoundError:
         pass
+    # main() has checked the dir is private (check_socket_dir); created 0600 from the start.
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    srv.bind(SOCK_PATH)
-    os.chmod(SOCK_PATH, 0o600)
+    old_mask = os.umask(0o177)
+    try:
+        srv.bind(SOCK_PATH)
+    finally:
+        os.umask(old_mask)
     srv.listen(4)
     log("control socket", SOCK_PATH)
     while True:
@@ -536,6 +552,7 @@ def main():
     ap.add_argument("--agent", action="store_true",
                     help="register a Just Works agent as default (otherwise the desktop's agent handles pairing)")
     args = ap.parse_args()
+    check_socket_dir()
 
     dbus.mainloop.glib.threads_init()
     dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)

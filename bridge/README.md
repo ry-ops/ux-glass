@@ -19,7 +19,7 @@ Bluetooth **LE** HID over GATT (HOGP), served through BlueZ's D-Bus API
 | Change | When | Revert |
 |---|---|---|
 | GATT application + LE advertisement `uxtouch` registered with bluetoothd | only while `uxhid.py` runs | stop `uxhid.py` (Ctrl-C / SIGTERM unregisters both) |
-| Bond with the iPhone stored by BlueZ in `/var/lib/bluetooth/<adapter>/<phone>` | after pairing | `bluetoothctl remove <phone-address>`; on the phone, Settings › Bluetooth › m0n0 › Forget This Device |
+| Bond with the iPhone stored by BlueZ in `/var/lib/bluetooth/<adapter>/<phone>` | after pairing | `bluetoothctl remove <phone-address>`; on the phone, Settings › Bluetooth › (this PC's name) › Forget This Device |
 | Default pairing agent replaced by a Just Works agent: auto-accepts pairing and service authorization from **any** device | only with `--agent` (not used in the tests), only while running | stop `uxhid.py` |
 | LE advertisement is discoverable to anyone nearby | while running | stop `uxhid.py` |
 | Pairing also made a BR/EDR link; bluetoothd tried Hands-Free to the phone, which may offer the PC as an audio device | after pairing | as for the bond |
@@ -31,7 +31,7 @@ Nothing else on the host changes.
 1. Settings › Accessibility › Touch › AssistiveTouch: **on**. Without it iOS
    pairs and then ignores all pointer input.
 2. Settings › Bluetooth: under Other Devices tap **uxtouch**, then **Pair**.
-   Afterwards the phone lists the PC as "m0n0" and reconnects by itself whenever
+   Afterwards the phone lists the PC under its Bluetooth name and reconnects by itself whenever
    `uxhid.py` starts, including after a mode change.
 
 ## Run

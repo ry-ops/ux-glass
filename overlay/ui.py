@@ -1,5 +1,5 @@
 """ux-glass app chrome: the tray icon with its menu and the Help window,
-styled after ry-ops's m0n0 KDE theme (monochrome ink)."""
+styled after the m0n0 KDE theme (monochrome ink)."""
 
 import services
 
@@ -27,11 +27,11 @@ COMMANDS = [
     ("Ctrl + Alt + Q", "Quit ux-glass"),
 ]
 
-APP_SWITCHER_SETUP = (
-    "App Switcher setup, once per phone (already done on yours): on the iPhone open Settings › Accessibility › Touch › "
-    "AssistiveTouch › Pointer Devices › Devices › m0n0 › Customize Additional Buttons. "
-    "When it asks for a button, press F2 over the mirror, then choose App Switcher."
-)
+def app_switcher_setup(pc_name=None):
+    name = f'"{pc_name}" (this PC)' if pc_name else "this PC's Bluetooth name"
+    return ("App Switcher setup, once per phone: on the iPhone open Settings › Accessibility › Touch › "
+            f"AssistiveTouch › Pointer Devices › Devices › {name} › Customize Additional Buttons. "
+            "When it asks for a button, press F2 over the mirror, then choose App Switcher.")
 
 MENU_STYLE = f"""
 QMenu {{ background: {BG}; color: {TEXT}; border: 1px solid {G3}; border-radius: 8px; padding: 6px; }}
@@ -100,7 +100,7 @@ class HelpWindow(QDialog):
             grid.addWidget(QLabel(what), row, 1)
         lay.addSpacing(6)
         lay.addLayout(grid)
-        note = QLabel(APP_SWITCHER_SETUP)
+        note = QLabel(app_switcher_setup(services.bluetooth_name()))
         note.setObjectName("note")
         note.setWordWrap(True)
         lay.addSpacing(6)

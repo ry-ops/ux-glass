@@ -15,7 +15,7 @@ import shlex
 import socket
 import sys
 
-SOCK_PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "uxtouch-hid.sock")
+SOCK_PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "ux-glass-hid.sock")
 
 
 def main():

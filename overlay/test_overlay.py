@@ -150,6 +150,11 @@ class OverlayTest(unittest.TestCase):
             self.assertIn(k, keys)
         ui.HelpWindow()                          # builds without error
 
+    def test_help_names_this_pc_generically(self):
+        import ui
+        self.assertIn('"desk-pc" (this PC)', ui.app_switcher_setup("desk-pc"))
+        self.assertIn("this PC's Bluetooth name", ui.app_switcher_setup(None))
+
     def test_typing_a_letter(self):
         o, b = self.make()
         o.keyPressEvent(key(QEvent.Type.KeyPress, 30))      # evdev KEY_A

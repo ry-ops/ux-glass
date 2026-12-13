@@ -31,7 +31,7 @@ ux-glass runs:
 | typing | keyboard, keys by physical position (US layout on the phone) |
 | Ctrl+C / V / X / A / Z / H / Space | Cmd+… (PC Ctrl is sent as iOS Cmd) |
 | **F1** | Home Screen (sends Cmd+H; tested on the phone) |
-| **F2** | App Switcher (a middle click at the pointer, mapped once on the phone as below; done and tested on ry-ops's phone 2026-12-13). Click empty space below the cards to leave it; Ctrl+H doesn't |
+| **F2** | App Switcher (a middle click at the pointer, mapped once on the phone as below; tested 2026-12-13). Click empty space below the cards to leave it; Ctrl+H doesn't |
 
 Clicks on the bezel are never sent to the phone. Keys are released on the
 phone whenever the overlay loses focus.
@@ -41,7 +41,7 @@ Switcher, and a pointer swipe-up-and-hold from the bottom edge doesn't open it
 either (both tested 2026-12-13). AssistiveTouch can map a mouse button to it
 instead:
 1. On the phone: Settings › Accessibility › Touch › AssistiveTouch › Pointer
-   Devices › Devices › m0n0 (the PC's Bluetooth name) › Customize Additional Buttons.
+   Devices › Devices › (your PC's Bluetooth name; Help shows it) › Customize Additional Buttons.
 2. Press **F2** over the mirror when it asks for a button.
 3. Choose App Switcher.
 
