@@ -6,7 +6,7 @@ ones iOS actually acts on.
 
 Report IDs:
   1  keyboard       input 8 bytes  [mods, 0, k1..k6]   output 1 byte (LEDs)
-  2  relative mouse input 6 bytes  [buttons, dx16, dy16, wheel]
+  2  relative mouse input 7 bytes  [buttons, dx16, dy16, wheel, pan]
   3  absolute mouse input 5 bytes  [buttons, x16, y16]          (0..32767)
   4  touch screen   input 7 bytes  [tip|inrange<<1, id, x16, y16, count]
 """
@@ -41,6 +41,8 @@ REL_MOUSE = bytes([
     0x75, 0x10, 0x95, 0x02, 0x81, 0x06,       #     Input (Data,Var,Rel)
     0x09, 0x38,                               #     Wheel
     0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06,
+    0x05, 0x0C, 0x0A, 0x38, 0x02,             #     Consumer / AC Pan (horizontal scroll)
+    0x81, 0x06,                               #     same -127..127, 8 bits, 1 (globals carry over)
     0xC0,
     0xC0,
 ])
@@ -108,9 +110,9 @@ def clamp(v, lo, hi):
     return max(lo, min(hi, int(v)))
 
 
-def rel_mouse(buttons=0, dx=0, dy=0, wheel=0):
-    return struct.pack("<Bhhb", buttons & 7, clamp(dx, -32767, 32767),
-                       clamp(dy, -32767, 32767), clamp(wheel, -127, 127))
+def rel_mouse(buttons=0, dx=0, dy=0, wheel=0, pan=0):
+    return struct.pack("<Bhhbb", buttons & 7, clamp(dx, -32767, 32767),
+                       clamp(dy, -32767, 32767), clamp(wheel, -127, 127), clamp(pan, -127, 127))
 
 
 def abs_mouse(buttons, x, y):

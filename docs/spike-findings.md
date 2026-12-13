@@ -45,12 +45,12 @@ Control Point, Protocol Mode, one Input Report characteristic per report ID with
 a Report Reference descriptor, keyboard LED Output Report) and Battery service
 0x180F. Advertisement: 0x1812, appearance 0x03C0, name "uxtouch".
 
-Report map (`spike/bthid/descriptors.py`, mode `all`, 257 bytes):
+Report map (`spike/bthid/descriptors.py`, mode `all`, 264 bytes with Slice 2's AC Pan):
 
 | ID | Collection | Input report | iOS (AssistiveTouch on) |
 |---|---|---|---|
 | 1 | Keyboard (boot layout, LED output) | `[mods, 0, k1..k6]` | works |
-| 2 | Mouse, relative X/Y 16-bit, wheel | `[buttons, dx, dy, wheel]` | works |
+| 2 | Mouse, relative X/Y 16-bit, wheel (Slice 2 added AC Pan: `[…, pan]`, 7 bytes) | `[buttons, dx, dy, wheel, pan]` | works |
 | 3 | Mouse, **absolute** X/Y 0..32767 | `[buttons, x, y]` | **works, precise** |
 | 4 | Touch Screen (digitizer), 1 finger, no Contact Count Maximum feature, no physical extents | `[tip/in-range, id, x, y, count]` | one touch-drag: no visible effect (tap untested with AssistiveTouch on) |
 
@@ -83,8 +83,12 @@ shows up as exactly this kind of equal scale on both axes. That makes a
 measurement artefact likely, but this method can't separate it from a true
 error. Resolution: the phone image was ~680 mirror pixels tall, so 1 pixel is
 ~0.15% of the screen height. This was one run with one capture per point; it
-wasn't repeated. The iPhone model and iOS version weren't recorded: the aspect
-1179/2556 and the 393×852 pt used for the relative mouse assume a 6.1" model.
+wasn't repeated. The phone, reported by ry-ops afterwards, is an iPhone 17 Pro
+Max: 1320×2868 px, 440×956 pt (iOS version not recorded). The measurement
+assumed aspect 1179/2556, which is 0.2% wider than the real 1320/2868, so the
+grid numbers stand to within that. The relative mouse's 393×852 pt was wrong
+(the phone is 440×956 pt); its pt-per-count figure is therefore in those
+assumed units, not real points.
 Real targets agree at a coarser level: Notes' close (X) button, about 10% of the
 screen width, was hit on the first try, which confirms ≤~5%, not 0.5%.
 

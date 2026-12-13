@@ -1,0 +1,118 @@
+// KWin script for the uxtouch overlay. Loaded by uxtouch/overlay.py through
+// org.kde.KWin /Scripting while the overlay runs; overlay.py fills in the
+// __PLACEHOLDERS__ and unloads it on exit (then restores the mirror window).
+//
+// - keeps the overlay over the UxPlay mirror window ("GStreamer"), above it,
+//   hidden when the mirror is minimised or gone, or while stepped aside;
+// - frame mode (ry-ops approved 2026-12-13): removes the mirror's title bar and
+//   sizes it to the phone's aspect (no black bars); the overlay is BEZEL px larger
+//   on each side and draws a rounded bezel. Dragging the bezel moves the overlay
+//   and the mirror follows it; resizing keeps the phone's aspect;
+// - global shortcut Meta+Ctrl+U steps the overlay aside.
+// It only changes these two windows' geometry, border and visibility.
+
+const OVERLAY_CAPTION = "uxtouch-overlay";
+const ASPECT = __ASPECT__;     // phone width / height as shown in the mirror
+const BEZEL = __BEZEL__;       // px of overlay around the mirror in frame mode
+const FRAME = __FRAME__;       // true: borderless, aspect-exact mirror + bezel
+const TAG = "__TAG__";         // per-run tag so overlay.py finds this run's lines
+const MIN_H = 240;
+
+let mirror = null;
+let overlay = null;
+let aside = false;
+let applying = false;          // true while this script sets a geometry itself
+let origSent = false;
+
+function status(what) { print("UXOVL|" + what); }
+function isMirror(w) { return w && w.resourceClass == "GStreamer"; }
+function isOverlay(w) { return w && w.caption == OVERLAY_CAPTION; }
+function geo(g) { return Math.round(g.x) + "," + Math.round(g.y) + "," + Math.round(g.width) + "," + Math.round(g.height); }
+function interactive(w) { return w.move || w.resize; }
+
+function setGeo(w, x, y, width, height) {
+    applying = true;
+    w.frameGeometry = { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
+    applying = false;
+}
+
+// frame mode: borderless mirror whose content is exactly the phone's aspect
+function fitMirror() {
+    if (!FRAME || !mirror || mirror.minimized) return;
+    if (interactive(mirror)) return;             // the person is moving it; fit once on finish
+    if (!mirror.noBorder) mirror.noBorder = true;
+    const g = mirror.frameGeometry;
+    // keep the whole bezel on screen (within the usable area of the mirror's screen)
+    let area = null;
+    try { area = workspace.clientArea(KWin.MaximizeArea, mirror); } catch (e) {}
+    let h = g.height;
+    if (area) h = Math.min(h, area.height - 2 * BEZEL);
+    const w = Math.round(h * ASPECT);
+    let x = g.x + (g.width - w) / 2, y = g.y;
+    if (area) {
+        x = Math.min(Math.max(x, area.x + BEZEL), area.x + area.width - BEZEL - w);
+        y = Math.min(Math.max(y, area.y + BEZEL), area.y + area.height - BEZEL - h);
+    }
+    if (Math.abs(w - g.width) > 1 || Math.abs(h - g.height) > 1 || Math.abs(x - g.x) > 1 || Math.abs(y - g.y) > 1)
+        setGeo(mirror, x, y, w, h);
+}
+
+// overlay follows the mirror
+function sync() {
+    if (!overlay) return;
+    const show = mirror && !mirror.minimized && !aside;
+    overlay.minimized = !show;
+    if (!show) {
+        status("hidden|" + (mirror ? (aside ? "aside" : "mirror-minimized") : "no-mirror"));
+        return;
+    }
+    overlay.keepAbove = true;
+    if (interactive(overlay)) return;            // the user is dragging the bezel
+    const g = mirror.clientGeometry;
+    const b = FRAME ? BEZEL : 0;
+    setGeo(overlay, g.x - b, g.y - b, g.width + 2 * b, g.height + 2 * b);
+    status("geo|" + geo(g));
+}
+
+// mirror follows the overlay while the user drags or resizes the bezel
+function overlayChanged() {
+    if (applying || !FRAME || !mirror || !overlay || !interactive(overlay)) return;
+    const o = overlay.frameGeometry;
+    const h = Math.max(MIN_H, o.height - 2 * BEZEL);
+    setGeo(mirror, o.x + BEZEL, o.y + BEZEL, h * ASPECT, h);
+}
+
+function track(w) {
+    if (isMirror(w)) {
+        mirror = w;
+        if (!origSent) {                         // before any change, for the restore
+            status("orig|" + TAG + "|" + geo(w.frameGeometry) + "|" + w.noBorder);
+            origSent = true;
+        }
+        w.frameGeometryChanged.connect(function () { if (!applying) fitMirror(); sync(); });
+        w.minimizedChanged.connect(function () { fitMirror(); sync(); });
+        status("mirror-found");
+        fitMirror();
+    } else if (isOverlay(w)) {
+        overlay = w;
+        w.frameGeometryChanged.connect(overlayChanged);
+        w.interactiveMoveResizeFinished.connect(function () { fitMirror(); sync(); });
+        status("overlay-found");
+    }
+    sync();
+}
+
+const all = workspace.windowList ? workspace.windowList() : workspace.clientList();
+for (const w of all) track(w);
+workspace.windowAdded.connect(track);
+workspace.windowRemoved.connect(function (w) {
+    if (w === mirror) { mirror = null; status("mirror-gone"); }
+    if (w === overlay) { overlay = null; status("overlay-gone"); }
+    sync();
+});
+
+registerShortcut("uxtouch-overlay-toggle", "uxtouch: overlay on/off (step aside)", "Meta+Ctrl+U", function () {
+    aside = !aside;
+    status(aside ? "aside-on" : "aside-off");
+    sync();
+});

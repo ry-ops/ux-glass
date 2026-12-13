@@ -54,6 +54,7 @@ restarted since it was written.
 |---|---|---|
 | `abs X Y [BTN]` / `abstap X Y` | absolute mouse | X, Y in 0..1 of the screen; **the precise way to point and tap** |
 | `scroll N` | relative mouse (wheel) | +N towards the end of the content, −N towards the start |
+| `pan N` | relative mouse (AC Pan, horizontal scroll) | added in Slice 2. Tested: `pan 5` moved one Home Screen page left; `pan -1` did nothing. Larger negative values are untested |
 | `type TEXT` / `key NAME [gui]` / `homekey` | keyboard | US layout; `homekey` is Cmd+H |
 | `kbd MODS [USAGE...]` | keyboard | raw state: modifier bits + up to 6 held HID usages (used by the overlay) |
 | `release` | all | keyboard empty, absolute and relative buttons up |

@@ -295,8 +295,8 @@ class Commands:
     def _sleep(self, s=None):
         time.sleep(self.interval if s is None else s)
 
-    def _rel(self, dx=0, dy=0, wheel=0):
-        self.dev.send(2, D.rel_mouse(self.buttons, dx, dy, wheel))
+    def _rel(self, dx=0, dy=0, wheel=0, pan=0):
+        self.dev.send(2, D.rel_mouse(self.buttons, dx, dy, wheel, pan))
         self._sleep()
 
     def _move(self, dx, dy, step):
@@ -362,7 +362,7 @@ class Commands:
     # open-loop absolute positioning with the relative mouse
     # Measured 2026-12-13 (docs/spike-findings.md): gain is linear at <=2 counts
     # per report; homing pins the pointer centre INSET points from the corner.
-    screen_pt = (393.0, 852.0)
+    screen_pt = (440.0, 956.0)                  # iPhone 17 Pro Max
     pt_per_count = 0.212
     inset_pt = 18.0
     fine_step = 2
@@ -398,6 +398,13 @@ class Commands:
         n = int(n)
         for _ in range(abs(n)):
             self._rel(wheel=int(each) * (1 if n > 0 else -1))
+            self._sleep(0.03)
+
+    def c_pan(self, n, each="1"):
+        """Horizontal scroll (AC Pan), n steps; positive = content moves left."""
+        n = int(n)
+        for _ in range(abs(n)):
+            self._rel(pan=int(each) * (1 if n > 0 else -1))
             self._sleep(0.03)
 
     # absolute mouse (report 3)
