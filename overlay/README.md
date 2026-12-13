@@ -1,4 +1,4 @@
-# uxtouch overlay (Slice 2)
+# ux-glass app (overlay)
 
 Click, type, scroll and swipe in the UxPlay mirror window and have it act on
 the iPhone.
@@ -6,10 +6,11 @@ the iPhone.
 A transparent, frameless, always-on-top window sits over the mirror window. A
 KWin script (`kwin-follow.js`) keeps it there. The overlay owns the mouse and
 keyboard over the mirror and sends them to the phone through the Bluetooth HID
-bridge from Slice 1 (`spike/bthid/uxhid.py`).
+bridge (`../bridge/uxhid.py`). The same process starts and watches UxPlay and
+the bridge (`services.py`); see below.
 
 In **frame mode** (the default), the mirror window looks like the phone while
-uxtouch runs:
+ux-glass runs:
 - it has no title bar;
 - it is sized to the phone's exact aspect, so there are no black bars;
 - a slim rounded bezel in the m0n0 ink colours gives it the iPhone's rounded
@@ -68,14 +69,28 @@ reachable.
 
 ## Run
 
-Phone: AssistiveTouch on, paired with this PC, UxPlay mirroring.
+Phone: AssistiveTouch on, and paired with this PC. Then start ux-glass (menu
+entry, or `ux-glass`; see the top-level README to install). It:
+1. refuses to start if another ux-glass, or an UxPlay or bridge it didn't start,
+   is running;
+2. starts `uxplay` (stock, reading `~/.uxplayrc`) and the bridge
+   (`bridge/uxhid.py --mode all`) as its children;
+3. shows the overlay once the phone starts mirroring.
 
-```
-cd spike/bthid && python3 -u uxhid.py --mode all      # the bridge, one copy only
-cd uxtouch && python3 overlay.py                       # the overlay
-```
+If a helper exits, ux-glass restarts it after 1, 2 and 4 s. A fourth failure
+within a minute stops everything with a message naming the helper's log. The
+tray's first menu line shows each helper's state. Quit (tray, or Ctrl+Alt+Q):
+- releases any held keys on the phone;
+- gives the mirror window back its title bar;
+- stops the bridge, then UxPlay.
+
+The children also die if ux-glass itself is killed.
+
+Logs: `~/.local/state/ux-glass/uxplay.log` and `bridge.log`, one run each plus the previous run's `.old`. Closing UxPlay itself (exit code 0) ends ux-glass too.
 
 Options:
+- `--attach`: use an UxPlay and bridge that are already running, and don't
+  start or stop them;
 - `--no-frame`: leave the mirror window's title bar and size alone;
 - `--landscape`;
 - `--no-ctrl-as-cmd`;
@@ -84,20 +99,21 @@ Options:
 
 ## Host changes
 
-While the overlay runs:
+While ux-glass runs:
 
 | Change | Revert |
 |---|---|
-| KWin script `uxtouch-overlay-follow` loaded (a filled-in copy in `$XDG_RUNTIME_DIR`) | unloaded on exit (Ctrl+Alt+Q, Quit, Ctrl-C, SIGTERM); after SIGKILL the next start replaces it, or `qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript uxtouch-overlay-follow` |
-| Frame mode: the UxPlay window loses its title bar and is resized | restored on exit by a one-shot `uxtouch-overlay-restore` script. After SIGKILL: first unload `uxtouch-overlay-follow` (row above), or it re-frames the window; then Alt+F3 › More Actions › No Titlebar and Frame, and resize by hand. Starting uxtouch again after a SIGKILL records the framed size as the original, so its quit restores the title bar but not the old size |
-| Global shortcut "uxtouch: overlay on/off" (Meta+Ctrl+U) | KDE may keep its entry in `~/.config/kglobalshortcutsrc`. It's inert without the script; delete the `uxtouch-overlay-toggle` line to remove it |
+| KWin script `ux-glass-follow` loaded (a filled-in copy in `$XDG_RUNTIME_DIR`) | unloaded on exit (Ctrl+Alt+Q, Quit, Ctrl-C, SIGTERM); after SIGKILL the next start replaces it, or `qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript ux-glass-follow` |
+| Frame mode: the UxPlay window loses its title bar and is resized | restored on exit by a one-shot `ux-glass-restore` script. After SIGKILL: first unload `ux-glass-follow` (row above), or it re-frames the window; then Alt+F3 › More Actions › No Titlebar and Frame, and resize by hand. Starting ux-glass again after a SIGKILL records the framed size as the original, so its quit restores the title bar but not the old size |
+| Global shortcut "ux-glass: step aside / back" (Meta+Ctrl+U) | KDE may keep its entry in `~/.config/kglobalshortcutsrc`. It's inert without the script; delete the `uxtouch-overlay-toggle` line to remove it (the id kept its old name so the key binding carried over) |
+| Start on login (tray, off by default) | writes `~/.config/autostart/ux-glass.desktop`; untick to remove it |
 
 `~/.uxplayrc` and UxPlay itself are never changed.
 
 ## Tests
 
 ```
-QT_QPA_PLATFORM=offscreen python3 -m unittest test_overlay -v
+QT_QPA_PLATFORM=offscreen python3 -m unittest test_overlay test_services -v
 ```
 
 The tests run headless and cover:
@@ -105,7 +121,10 @@ The tests run headless and cover:
 - click, drag, wheel, pan and key translation;
 - F1/F2;
 - the Help contents;
-- the bridge client's ordering and coalescing, against a stand-in socket.
+- the bridge client's ordering and coalescing, against a stand-in socket;
+- the supervisor (`test_services`): start, stop, restart after a crash, giving
+  up after repeated failures, a child that ignores SIGTERM, the single-instance
+  lock and the login toggle, all with stand-in children.
 
 They don't cover KWin following, frame mode on a real window, or the phone.
 Those were checked live on 2026-12-13.

@@ -37,7 +37,7 @@ Nothing else on the host changes.
 ## Run
 
 ```
-cd spike/bthid
+cd bridge
 python3 uxhid.py --mode all          # keyboard + relative + absolute mouse + touch screen
 python3 hidctl.py status             # shows which reports the phone subscribed to
 ```

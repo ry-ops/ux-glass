@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""uxtouch input overlay: click, type and scroll in the UxPlay mirror window
+"""ux-glass: the app. Input overlay: click, type and scroll in the UxPlay mirror window
 and have it act on the iPhone.
 
 A transparent, frameless, always-on-top window covers the UxPlay mirror
 window's content area (kept there by kwin-follow.js). It owns the mouse and
 keyboard input over the mirror and sends it to the phone through the Bluetooth
-HID bridge (spike/bthid/uxhid.py, running separately):
+HID bridge (bridge/uxhid.py, started by ux-glass, see services.py):
 
   pointer move / click / drag  -> absolute mouse (report 3)
   wheel                        -> scroll wheel (report 2)
@@ -36,9 +36,10 @@ from PyQt6.QtWidgets import QApplication, QWidget
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import keymap  # noqa: E402
+import services  # noqa: E402
 import ui  # noqa: E402
 
-CAPTION = "uxtouch-overlay"
+CAPTION = "ux-glass"
 
 # m0n0 KDE theme: monochrome ink
 INK_BG, INK_TEXT, INK_WHITE = "#231F20", "#E6E4E4", "#FFFFFF"
@@ -105,10 +106,19 @@ class Bridge:
             self.ok = False
             self.last_error = f"bridge not reachable ({e.strerror or e})"
 
+    def flush(self, timeout=1.0):
+        """Wait until everything queued so far has been sent (or timeout)."""
+        done = threading.Event()
+        self.q.put(done)
+        return done.wait(timeout)
+
     def _run(self):
         last_hover = 0.0
         while True:
             item = self.q.get()
+            if isinstance(item, threading.Event):
+                item.set()
+                continue
             if isinstance(item, str):
                 self._call(item)
                 continue
@@ -128,8 +138,8 @@ class Bridge:
 class KWinFollower:
     """Loads kwin-follow.js (filled in for this run) and, in frame mode, puts the
     mirror window's title bar and geometry back when it unloads."""
-    NAME = "uxtouch-overlay-follow"
-    RESTORE = "uxtouch-overlay-restore"
+    NAME = "ux-glass-follow"
+    RESTORE = "ux-glass-restore"
 
     def __init__(self, frame, bezel):
         self.frame = frame
@@ -444,37 +454,94 @@ class Overlay(QWidget):
             self.bridge.send("release")
 
 
+def refuse(text):
+    """Tell the person why ux-glass won't start, then exit."""
+    log(text)
+    from PyQt6.QtWidgets import QMessageBox
+    QMessageBox.warning(None, "ux-glass: can't start", text)   # not the overlay's caption
+    sys.exit(1)
+
+
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(prog="ux-glass")
     ap.add_argument("--landscape", action="store_true")
     ap.add_argument("--no-ctrl-as-cmd", action="store_true", help="send PC Ctrl as Ctrl, not Cmd")
     ap.add_argument("--aspect", default="1320:2868", help="phone screen W:H in portrait")
     ap.add_argument("--socket", default=SOCK, help="bridge control socket (uxhid.py)")
     ap.add_argument("--no-frame", action="store_true",
                     help="leave the mirror window's title bar and size alone (no bezel)")
+    ap.add_argument("--attach", action="store_true",
+                    help="use an UxPlay and bridge that are already running; don't start or stop them")
     args = ap.parse_args()
     aw, ah = (float(v) for v in args.aspect.split(":"))
 
     app = QApplication(sys.argv)
     app.setApplicationName(CAPTION)
     app.setDesktopFileName(CAPTION)
+    app.setQuitOnLastWindowClosed(False)      # closing Help must not quit
+
+    lock = services.single_instance()
+    if lock is None:
+        refuse("ux-glass is already running. Use its icon in the panel tray.")
+    helpers = []
+    if not args.attach:
+        for what, pids in (("UxPlay", services.foreign("uxplay", exact=True)),
+                           ("The Bluetooth bridge (uxhid.py)", services.foreign_bridge())):
+            if pids:
+                refuse(f"{what} is already running (pid {', '.join(map(str, pids))}), "
+                       "started outside ux-glass. Quit it first, then start ux-glass.")
+
     bridge = Bridge(args.socket)
-    bridge.send("status")
     w = Overlay(bridge, args.landscape, not args.no_ctrl_as_cmd, aw / ah, frame=not args.no_frame)
     w.show()
-    tray = ui.Tray(w, app)                    # noqa: F841  (kept alive for the app's lifetime)
-    app.setQuitOnLastWindowClosed(False)      # closing Help must not quit
+    tray = ui.Tray(w, app)
     follower = KWinFollower(frame=w.frame, bezel=w.bezel)
     w.follower = follower
     QTimer.singleShot(300, lambda: follower.load(w.view_aspect()))   # after the window exists
+
+    watch = QTimer()
+    watch.timeout.connect(lambda: [h.poll() for h in helpers])
+
+    def changed(svc):
+        tray.set_status(", ".join(f"{h.label}: {h.state}" for h in helpers))
+        if svc.state == "ended":               # UxPlay closed on purpose: the app ends with it
+            log(f"{svc.label} exited normally; quitting ux-glass")
+            app.quit()
+        if svc.state == "failed":
+            log(f"{svc.label} keeps failing; stopping ux-glass")
+            watch.stop()                      # no more restarts or dialogs while this one is up
+            from PyQt6.QtWidgets import QMessageBox
+            QMessageBox.critical(None, "ux-glass: stopped",
+                                 f"{svc.label} stopped working and couldn't be restarted, so "
+                                 f"ux-glass has stopped. Its log: {svc.log_path}")
+            app.quit()
+
+    if not args.attach:
+        helpers = [services.Service("uxplay", services.uxplay_argv(), log, changed, label="UxPlay",
+                                    clean_exit_ends=True),
+                   services.Service("bridge", services.bridge_argv(), log, changed, label="Bluetooth")]
+        for h in helpers:
+            h.start()
+    else:
+        tray.set_status("attached to a running UxPlay and bridge")
+    watch.start(500)
+    QTimer.singleShot(1500, lambda: bridge.send("status"))   # the bridge needs a moment to listen
+
     def release_all():
-        # Ctrl+Alt+Q itself leaves Cmd+Option held on the phone; the sender thread
-        # dies with the process, so release synchronously.
-        if w.keys or w.mods or w.buttons:
-            bridge._call("release")
+        # Ctrl+Alt+Q itself leaves Cmd+Option held on the phone: release after
+        # anything still queued, and wait for it, before the bridge stops.
+        bridge.send("release")
+        bridge.flush(1.0)
+
+    def stop_helpers():
+        watch.stop()
+        for h in reversed(helpers):           # bridge first, then UxPlay
+            h.stop()
+
     app.aboutToQuit.connect(release_all)
     app.aboutToQuit.connect(follower.unload)
-    # SIGTERM/SIGINT: quit through Qt so the KWin script is unloaded. Python only
+    app.aboutToQuit.connect(stop_helpers)
+    # SIGTERM/SIGINT: quit through Qt so everything above runs. Python only
     # runs signal handlers between bytecodes, so a timer gives it the chance.
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: app.quit())
@@ -482,9 +549,11 @@ def main():
     tick.timeout.connect(lambda: None)
     tick.start(250)
     try:
-        sys.exit(app.exec())
+        code = app.exec()
     finally:
         follower.unload()
+        stop_helpers()
+    sys.exit(code)
 
 
 if __name__ == "__main__":

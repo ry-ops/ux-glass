@@ -73,7 +73,7 @@ step aside. Pointer and clicks go out as the absolute mouse (0.5% measured), the
 wheel as scroll, keys as keyboard reports, with common Cmd shortcuts. Known gaps
 from Slice 1: iOS ignores the touch-screen device and doesn't treat mouse drags as
 swipes. Done when ry-ops can click, type and scroll in the mirror window and it acts
-on the phone. See `uxtouch/README.md` (to become `overlay/`).
+on the phone. See `overlay/README.md`. Since then it is one app, ux-glass (see the top-level README).
 
 ## Out of scope
 

@@ -1,8 +1,8 @@
 # Slice 1 spike findings: Bluetooth HID from this PC to the iPhone
 
 Status: **answered** (2026-12-13), reviewed by dev-review (two blocking wording fixes applied, recheck passed).
-Tool: `spike/bthid/` (see its README). Daemon logs per round are kept locally in
-`spike/bthid/logs/` (not committed; 3.5 MB, mostly per-report lines).
+Tool: `spike/bthid/`, now `bridge/` (see its README). Daemon logs per round are kept locally in
+`bridge/logs/` (not committed; 3.5 MB, mostly per-report lines).
 
 ## Answer
 
@@ -45,7 +45,7 @@ Control Point, Protocol Mode, one Input Report characteristic per report ID with
 a Report Reference descriptor, keyboard LED Output Report) and Battery service
 0x180F. Advertisement: 0x1812, appearance 0x03C0, name "uxtouch".
 
-Report map (`spike/bthid/descriptors.py`, mode `all`, 264 bytes with Slice 2's AC Pan):
+Report map (`bridge/descriptors.py`, mode `all`, 264 bytes with Slice 2's AC Pan):
 
 | ID | Collection | Input report | iOS (AssistiveTouch on) |
 |---|---|---|---|

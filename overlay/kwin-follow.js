@@ -1,4 +1,4 @@
-// KWin script for the uxtouch overlay. Loaded by uxtouch/overlay.py through
+// KWin script for the ux-glass overlay. Loaded by overlay/overlay.py through
 // org.kde.KWin /Scripting while the overlay runs; overlay.py fills in the
 // __PLACEHOLDERS__ and unloads it on exit (then restores the mirror window).
 //
@@ -11,7 +11,7 @@
 // - global shortcut Meta+Ctrl+U steps the overlay aside.
 // It only changes these two windows' geometry, border and visibility.
 
-const OVERLAY_CAPTION = "uxtouch-overlay";
+const OVERLAY_CAPTION = "ux-glass";
 const ASPECT = __ASPECT__;     // phone width / height as shown in the mirror
 const BEZEL = __BEZEL__;       // px of overlay around the mirror in frame mode
 const FRAME = __FRAME__;       // true: borderless, aspect-exact mirror + bezel
@@ -111,7 +111,8 @@ workspace.windowRemoved.connect(function (w) {
     sync();
 });
 
-registerShortcut("uxtouch-overlay-toggle", "uxtouch: overlay on/off (step aside)", "Meta+Ctrl+U", function () {
+// The id stays "uxtouch-overlay-toggle": KDE keeps the key binding on the id it first saw.
+registerShortcut("uxtouch-overlay-toggle", "ux-glass: step aside / back", "Meta+Ctrl+U", function () {
     aside = !aside;
     status(aside ? "aside-on" : "aside-off");
     sync();

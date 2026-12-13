@@ -1,0 +1,5 @@
+#!/bin/sh
+# ux-glass: mirror and drive your iPhone from this PC.
+# Starts UxPlay and the Bluetooth bridge, and runs the overlay app.
+here=$(dirname "$(readlink -f "$0")")
+exec python3 "$here/../overlay/overlay.py" "$@"

@@ -1,5 +1,7 @@
-"""uxtouch app chrome: the tray icon with its menu and the Help window,
+"""ux-glass app chrome: the tray icon with its menu and the Help window,
 styled after ry-ops's m0n0 KDE theme (monochrome ink)."""
+
+import services
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QAction, QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
@@ -20,9 +22,9 @@ COMMANDS = [
     ("Ctrl + C, V, X, A, Z", "Cmd shortcuts: Ctrl works as Cmd"),
     ("F1  or  Ctrl + H", "Home Screen"),
     ("F2", "App Switcher (click empty space to leave)"),
-    ("Meta + Ctrl + U", "Step uxtouch aside / bring it back"),
+    ("Meta + Ctrl + U", "Step ux-glass aside / bring it back"),
     ("Ctrl + Alt + R", "Portrait / landscape mapping"),
-    ("Ctrl + Alt + Q", "Quit uxtouch"),
+    ("Ctrl + Alt + Q", "Quit ux-glass"),
 ]
 
 APP_SWITCHER_SETUP = (
@@ -74,13 +76,13 @@ def phone_icon(size=64):
 class HelpWindow(QDialog):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("uxtouch help")
+        self.setWindowTitle("ux-glass help")
         self.setWindowIcon(phone_icon())
         self.setStyleSheet(HELP_STYLE)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(26, 22, 26, 20)
         lay.setSpacing(10)
-        title = QLabel("uxtouch")
+        title = QLabel("ux-glass")
         title.setObjectName("title")
         sub = QLabel("Use your iPhone from this PC, through the mirror window.")
         sub.setObjectName("sub")
@@ -115,7 +117,7 @@ class Tray:
         self.overlay = overlay
         self.help = None
         self.icon = QSystemTrayIcon(phone_icon())
-        self.icon.setToolTip("uxtouch")
+        self.icon.setToolTip("ux-glass")
         menu = QMenu()
         menu.setStyleSheet(MENU_STYLE)
         self.menu = menu                      # keep a reference: Qt doesn't own it
@@ -123,8 +125,11 @@ class Tray:
         self.a_aside = QAction("Step aside", menu, checkable=True, triggered=self.set_aside)
         self.a_land = QAction("Landscape", menu, checkable=True, triggered=self.set_landscape)
         self.a_pan = QAction("Reverse sideways swipe", menu, checkable=True, triggered=self.set_pan_reversed)
-        self.a_quit = QAction("Quit uxtouch", menu, triggered=app.quit)
-        for a in (self.a_help, None, self.a_aside, self.a_land, self.a_pan, None, self.a_quit):
+        self.a_status = QAction("Starting…", menu, enabled=False)
+        self.a_login = QAction("Start on login", menu, checkable=True, triggered=self.set_login)
+        self.a_quit = QAction("Quit ux-glass", menu, triggered=app.quit)
+        for a in (self.a_status, None, self.a_help, None, self.a_aside, self.a_land, self.a_pan,
+                  None, self.a_login, self.a_quit):
             menu.addSeparator() if a is None else menu.addAction(a)
         menu.aboutToShow.connect(self.sync)
         self.icon.setContextMenu(menu)
@@ -135,6 +140,14 @@ class Tray:
         self.a_aside.setChecked(not self.overlay.isVisible())
         self.a_land.setChecked(self.overlay.landscape)
         self.a_pan.setChecked(self.overlay.pan_sign < 0)
+        self.a_login.setChecked(services.autostart_enabled())
+
+    def set_status(self, text):
+        self.a_status.setText(text)
+        self.icon.setToolTip("ux-glass\n" + text)
+
+    def set_login(self, on):
+        services.set_autostart(on)
 
     def on_activated(self, reason):
         if reason == QSystemTrayIcon.ActivationReason.Trigger:        # left click

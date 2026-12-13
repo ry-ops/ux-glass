@@ -1,20 +1,55 @@
-# uxtouch
+# ux-glass
 
-Control an iPhone from a Linux PC through its UxPlay mirror window: click, type
-and scroll in the mirror and it acts on the phone.
+Mirror your iPhone on a Linux PC and drive it from there: click, swipe, type and
+scroll in the mirror window, and it happens on the phone.
 
-AirPlay only carries video from the phone, so the control path is Bluetooth: the
+AirPlay only carries video from the phone, so the control path is Bluetooth. The
 PC presents itself to the iPhone as a Bluetooth LE mouse and keyboard, and iOS
 AssistiveTouch turns the pointer into taps.
 
-| Part | Where | What it does |
-|---|---|---|
-| Bluetooth HID bridge | `spike/bthid/` | BLE HID-over-GATT peripheral via BlueZ D-Bus: keyboard, absolute and relative mouse. Driven over a local socket. |
-| Input overlay | `uxtouch/` | Transparent window over the UxPlay mirror that maps clicks, wheel and keys to the bridge. |
-| Docs | `docs/` | `SPEC.md` (intent and slices), `spike-findings.md` (what iOS accepts, measured accuracy). |
+ux-glass is one app. It starts and watches the other pieces:
+- stock **UxPlay** from apt, which receives the mirror (it reads your `~/.uxplayrc`);
+- the **Bluetooth bridge**, which talks to the phone.
 
-Runs against stock UxPlay (tested with 1.73 from apt) on KDE Plasma/Wayland with
-BlueZ 5.85. iPhone setup: Settings > Accessibility > Touch > AssistiveTouch on,
-then pair "uxtouch" in Bluetooth settings. See each folder's README to run it.
+Over the mirror it lays a rounded, phone-shaped frame that owns the mouse and
+keyboard. A tray icon holds the menu: Help, step aside, landscape, start on
+login, and Quit.
+
+## Install
+
+Needs: `uxplay`, `python3-pyqt6`, `python3-dbus` and `python3-gi`; KDE Plasma
+on Wayland; BlueZ.
+
+```
+./install.sh            # ~/.local/bin/ux-glass and a menu entry; no sudo
+./install.sh --remove   # undo
+```
+
+Then start **ux-glass** from the app menu, or run `ux-glass`.
+
+Only one ux-glass runs at a time. It won't start while an UxPlay or bridge it
+didn't start is running; quit those first.
+
+## Phone setup, once
+
+1. Settings › Accessibility › Touch › AssistiveTouch: on.
+2. Pair the PC in Bluetooth settings. It shows under the PC's Bluetooth name.
+3. For F2 = App Switcher, open AssistiveTouch › Pointer Devices › Devices ›
+   (the PC's name) › Customize Additional Buttons, press F2 over the mirror,
+   and choose App Switcher.
+
+## Layout
+
+| Folder | What it is |
+|---|---|
+| `overlay/` | The app: the overlay window, tray and Help (`overlay.py`, `ui.py`), the supervisor for UxPlay and the bridge (`services.py`), and the KWin script that keeps the overlay on the mirror. Keys and gestures are in `overlay/README.md`. |
+| `bridge/` | The BLE HID-over-GATT peripheral, via BlueZ D-Bus: keyboard, absolute and relative mouse with horizontal scroll. It's driven over a local socket, and has its own test tools (`hidctl.py`, `mirrorshot.py`). |
+| `bin/ux-glass` | The launcher. |
+| `docs/` | `SPEC.md` (intent and slices); `spike-findings.md` (what iOS accepts, and the measured accuracy). |
+
+Tested with UxPlay 1.73 from apt, KDE Plasma 6 on Wayland, BlueZ 5.85 and an
+iPhone 17 Pro Max.
+
+History: this started as "uxtouch". The Slice 1 and 2 commits are kept.
 
 License: GPL-3.0 (see `LICENSE`).
