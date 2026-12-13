@@ -172,7 +172,7 @@ class KWinFollower:
         tag = f"{os.getpid()}-{time.monotonic_ns()}"
         with open(os.path.join(HERE, "kwin-follow.js")) as f:
             js = f.read()
-        js = (js.replace("__ASPECT__", f"{aspect:.6f}").replace("__BEZEL__", str(self.bezel))
+        js = (js.replace("__ASPECT__", f"{aspect:.6f}").replace("__BEZEL__", str(self.bezel)).replace("__PID__", str(os.getpid()))
                 .replace("__FRAME__", "true" if self.frame else "false").replace("__TAG__", tag))
         if not self._run_file(self.NAME, js):
             return
@@ -207,7 +207,7 @@ class KWinFollower:
             geom = f"w.frameGeometry = {{x: {x}, y: {y}, width: {w}, height: {h}}};" if self.orig else ""
             self._run_file(self.RESTORE, f"""
 const ws = workspace.windowList ? workspace.windowList() : workspace.clientList();
-for (const w of ws) if (w.resourceClass == "GStreamer") {{ w.noBorder = false; {geom} }}
+for (const w of ws) if (w.resourceClass == "GStreamer") {{ w.noBorder = false; w.keepAbove = false; {geom} }}
 """)
             time.sleep(0.3)
             self._q("org.kde.kwin.Scripting.unloadScript", self.RESTORE)
@@ -510,6 +510,7 @@ def main():
         if svc.state == "failed":
             log(f"{svc.label} keeps failing; stopping ux-glass")
             watch.stop()                      # no more restarts or dialogs while this one is up
+            follower.unload()                 # the phone frame stops staying on top: the dialog shows
             from PyQt6.QtWidgets import QMessageBox
             QMessageBox.critical(None, "ux-glass: stopped",
                                  f"{svc.label} stopped working and couldn't be restarted, so "

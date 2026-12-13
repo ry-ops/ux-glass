@@ -104,7 +104,7 @@ While ux-glass runs:
 | Change | Revert |
 |---|---|
 | KWin script `ux-glass-follow` loaded (a filled-in copy in `$XDG_RUNTIME_DIR`) | unloaded on exit (Ctrl+Alt+Q, Quit, Ctrl-C, SIGTERM); after SIGKILL the next start replaces it, or `qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript ux-glass-follow` |
-| Frame mode: the UxPlay window loses its title bar and is resized | restored on exit by a one-shot `ux-glass-restore` script. After SIGKILL: first unload `ux-glass-follow` (row above), or it re-frames the window; then Alt+F3 › More Actions › No Titlebar and Frame, and resize by hand. Starting ux-glass again after a SIGKILL records the framed size as the original, so its quit restores the title bar but not the old size |
+| Frame mode: the UxPlay window loses its title bar, is resized (a new mirror window opens at full screen height) and is kept above other windows while shown | restored on exit by a one-shot `ux-glass-restore` script. After SIGKILL: first unload `ux-glass-follow` (row above), or it re-frames the window; then Alt+F3 › More Actions › No Titlebar and Frame, untick Keep Above, and resize by hand. Starting ux-glass again after a SIGKILL records the framed size as the original, so its quit restores the title bar but not the old size |
 | Global shortcut "ux-glass: step aside / back" (Meta+Ctrl+U) | KDE may keep its entry in `~/.config/kglobalshortcutsrc`. It's inert without the script; delete the `uxtouch-overlay-toggle` line to remove it (the id kept its old name so the key binding carried over) |
 | Start on login (tray, off by default) | writes `~/.config/autostart/ux-glass.desktop`; untick to remove it |
 

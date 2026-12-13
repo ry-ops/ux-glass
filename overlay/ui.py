@@ -77,6 +77,8 @@ class HelpWindow(QDialog):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("ux-glass help")
+        # the phone frame is kept above normal windows; Help must not open behind it
+        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
         self.setWindowIcon(phone_icon())
         self.setStyleSheet(HELP_STYLE)
         lay = QVBoxLayout(self)

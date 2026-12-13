@@ -15,6 +15,7 @@ const OVERLAY_CAPTION = "ux-glass";
 const ASPECT = __ASPECT__;     // phone width / height as shown in the mirror
 const BEZEL = __BEZEL__;       // px of overlay around the mirror in frame mode
 const FRAME = __FRAME__;       // true: borderless, aspect-exact mirror + bezel
+const OVERLAY_PID = __PID__;   // the overlay process: a window titled "ux-glass" from anyone else is not it
 const TAG = "__TAG__";         // per-run tag so overlay.py finds this run's lines
 const MIN_H = 240;
 
@@ -26,7 +27,7 @@ let origSent = false;
 
 function status(what) { print("UXOVL|" + what); }
 function isMirror(w) { return w && w.resourceClass == "GStreamer"; }
-function isOverlay(w) { return w && w.caption == OVERLAY_CAPTION; }
+function isOverlay(w) { return w && w.caption == OVERLAY_CAPTION && w.pid == OVERLAY_PID; }
 function geo(g) { return Math.round(g.x) + "," + Math.round(g.y) + "," + Math.round(g.width) + "," + Math.round(g.height); }
 function interactive(w) { return w.move || w.resize; }
 
@@ -37,7 +38,9 @@ function setGeo(w, x, y, width, height) {
 }
 
 // frame mode: borderless mirror whose content is exactly the phone's aspect
-function fitMirror() {
+// first: a newly found mirror window opens at the full usable height (UxPlay's
+// own default is small); after that the person's size is kept.
+function fitMirror(first) {
     if (!FRAME || !mirror || mirror.minimized) return;
     if (interactive(mirror)) return;             // the person is moving it; fit once on finish
     if (!mirror.noBorder) mirror.noBorder = true;
@@ -46,7 +49,8 @@ function fitMirror() {
     let area = null;
     try { area = workspace.clientArea(KWin.MaximizeArea, mirror); } catch (e) {}
     let h = g.height;
-    if (area) h = Math.min(h, area.height - 2 * BEZEL);
+    if (area && first === true) h = area.height - 2 * BEZEL;
+    if (area) h = Math.min(h, area.height - 2 * BEZEL, (area.width - 2 * BEZEL) / ASPECT);
     const w = Math.round(h * ASPECT);
     let x = g.x + (g.width - w) / 2, y = g.y;
     if (area) {
@@ -62,16 +66,29 @@ function sync() {
     if (!overlay) return;
     const show = mirror && !mirror.minimized && !aside;
     overlay.minimized = !show;
+    const front = show && FRAME;                 // the phone stays in front while ux-glass shows it
+    if (FRAME && mirror && mirror.keepAbove !== front) mirror.keepAbove = front;
     if (!show) {
         status("hidden|" + (mirror ? (aside ? "aside" : "mirror-minimized") : "no-mirror"));
         return;
     }
     overlay.keepAbove = true;
+    keepOverlayOnTop();
     if (interactive(overlay)) return;            // the user is dragging the bezel
     const g = mirror.clientGeometry;
     const b = FRAME ? BEZEL : 0;
     setGeo(overlay, g.x - b, g.y - b, g.width + 2 * b, g.height + 2 * b);
     status("geo|" + geo(g));
+}
+
+// the overlay must be over the mirror, or clicks go to UxPlay instead of the phone
+function keepOverlayOnTop() {
+    if (!overlay || !mirror || overlay.minimized) return;
+    const st = workspace.stackingOrder;
+    if (st.indexOf(overlay) < st.indexOf(mirror)) {
+        workspace.raiseWindow(overlay);
+        status("raised-overlay");
+    }
 }
 
 // mirror follows the overlay while the user drags or resizes the bezel
@@ -82,7 +99,23 @@ function overlayChanged() {
     setGeo(mirror, o.x + BEZEL, o.y + BEZEL, h * ASPECT, h);
 }
 
-function track(w) {
+let watched = [];              // windows we wait on: Wayland clients may set their class later
+
+// fresh: the window is new (not one that existed when the script loaded), so a
+// mirror gets the full-height default; at load the person's size is kept.
+function track(w, fresh) {
+    if (!w || w === mirror || w === overlay) return;
+    if (isMirror(w) && mirror) return;           // one mirror at a time; another is taken when it goes
+    if (!isMirror(w) && !isOverlay(w)) {
+        if (watched.indexOf(w) < 0) {
+            watched.push(w);
+            const again = function () { track(w, true); };
+            if (w.windowClassChanged) w.windowClassChanged.connect(again);
+            if (w.captionChanged) w.captionChanged.connect(again);
+        }
+        return;
+    }
+    watched = watched.filter(function (x) { return x !== w; });
     if (isMirror(w)) {
         mirror = w;
         if (!origSent) {                         // before any change, for the restore
@@ -92,7 +125,7 @@ function track(w) {
         w.frameGeometryChanged.connect(function () { if (!applying) fitMirror(); sync(); });
         w.minimizedChanged.connect(function () { fitMirror(); sync(); });
         status("mirror-found");
-        fitMirror();
+        fitMirror(fresh === true);
     } else if (isOverlay(w)) {
         overlay = w;
         w.frameGeometryChanged.connect(overlayChanged);
@@ -103,11 +136,19 @@ function track(w) {
 }
 
 const all = workspace.windowList ? workspace.windowList() : workspace.clientList();
-for (const w of all) track(w);
-workspace.windowAdded.connect(track);
+for (const w of all) track(w, false);
+workspace.windowAdded.connect(function (w) { track(w, true); });
+if (workspace.stackingOrderChanged) workspace.stackingOrderChanged.connect(keepOverlayOnTop);
 workspace.windowRemoved.connect(function (w) {
-    if (w === mirror) { mirror = null; status("mirror-gone"); }
+    if (w === mirror) {
+        mirror = null;
+        status("mirror-gone");
+        // a restarted UxPlay's new window may already be here
+        const now = workspace.windowList ? workspace.windowList() : workspace.clientList();
+        for (const x of now) if (x !== w && isMirror(x)) { track(x, true); break; }
+    }
     if (w === overlay) { overlay = null; status("overlay-gone"); }
+    watched = watched.filter(function (x) { return x !== w; });
     sync();
 });
 
