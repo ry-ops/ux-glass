@@ -256,6 +256,53 @@ class FrameModeTest(unittest.TestCase):
         o.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, r.x() + 1, r.y() + r.height() / 2))
         self.assertTrue(b.sent[0].startswith("abs 0.00"))
 
+    def test_close_button_sits_in_the_top_bezel_inside_the_rounded_edge(self):
+        o, _ = self.make()
+        c = o.close_rect()
+        self.assertLessEqual(c.bottom(), o.BEZEL)
+        self.assertGreaterEqual(c.top(), 0)
+        outer = o.outer_path()
+        for pt in (c.topLeft(), c.topRight(), c.bottomLeft(), c.bottomRight()):
+            self.assertTrue(outer.contains(pt), pt)
+
+    def click_close(self, o, button=Qt.MouseButton.LeftButton, release_at=None):
+        c = o.close_rect().center()
+        r = release_at or c
+        quit_calls = []
+        app = QApplication.instance()
+        real = app.quit
+        app.quit = lambda: quit_calls.append(1)
+        try:
+            o.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, c.x(), c.y(), button))
+            o.mouseReleaseEvent(mouse(QEvent.Type.MouseButtonRelease, r.x(), r.y(), button))
+        finally:
+            app.quit = real
+        return quit_calls
+
+    def test_close_button_quits_and_sends_nothing(self):
+        o, b = self.make()
+        self.assertEqual(self.click_close(o), [1])
+        self.assertEqual(b.sent, [])
+
+    def test_close_button_needs_release_on_it(self):
+        o, b = self.make()
+        self.assertEqual(self.click_close(o, release_at=QPointF(o.width() / 2, o.height() / 2)), [])
+        self.assertEqual(b.sent, [])
+
+    def test_close_button_ignores_right_click(self):
+        o, b = self.make()
+        self.assertEqual(self.click_close(o, Qt.MouseButton.RightButton), [])
+        self.assertEqual(b.sent, [])
+
+    def test_no_frame_close_button_is_not_sent_to_the_phone(self):
+        b = FakeBridge()
+        o = overlay.Overlay(b, False, True, 1179 / 2556)
+        o.resize(320, 684)
+        self.assertEqual(self.click_close(o), [1])
+        c = o.close_rect().center()
+        o.mouseMoveEvent(mouse(QEvent.Type.MouseMove, c.x(), c.y(), Qt.MouseButton.NoButton))
+        self.assertEqual(b.sent, [])
+
 
 class BridgeClientTest(unittest.TestCase):
     """The real Bridge client against a throwaway Unix socket server that

@@ -62,10 +62,11 @@ A left click on the icon steps aside or comes back.
 |---|---|
 | Meta+Ctrl+U (global) | step the overlay aside, or bring it back |
 | Ctrl+Alt+R | toggle portrait / landscape mapping |
-| Ctrl+Alt+Q | quit |
+| Ctrl+Alt+Q | quit (or click the ✕ on the frame's top edge) |
 
 Nothing is drawn over the screen except an error line when the bridge isn't
-reachable.
+reachable. The close button sits in the bezel's top edge; with `--no-frame` it
+sits in the window's top-right corner, over the mirror.
 
 ## Run
 

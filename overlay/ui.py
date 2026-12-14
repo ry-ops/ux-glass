@@ -24,7 +24,7 @@ COMMANDS = [
     ("F2", "App Switcher (click empty space to leave)"),
     ("Meta + Ctrl + U", "Step ux-glass aside / bring it back"),
     ("Ctrl + Alt + R", "Portrait / landscape mapping"),
-    ("Ctrl + Alt + Q", "Quit ux-glass"),
+    ("Ctrl + Alt + Q  or  ✕ on the frame", "Quit ux-glass"),
 ]
 
 def app_switcher_setup(pc_name=None):

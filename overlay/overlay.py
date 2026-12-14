@@ -15,7 +15,7 @@ HID bridge (bridge/uxhid.py, started by ux-glass, see services.py):
 
 Keys handled by the overlay itself (not sent to the phone):
   Ctrl+Alt+R   toggle portrait / landscape mapping
-  Ctrl+Alt+Q   quit
+  Ctrl+Alt+Q   quit (or the close button on the frame's top edge)
 Global (KWin): Meta+Ctrl+U  step the overlay aside / bring it back.
 """
 
@@ -229,6 +229,7 @@ class Overlay(QWidget):
     OUTER_MAX = 3.0                           # leaves ~1.5 px margin for antialiasing
     CORNER = 0.14                             # iPhone screen corner radius / screen width
     GRIP = 48                                 # px: bezel area near the bottom-right corner that resizes
+    CLOSE_D = 12                              # px: close button diameter (fits inside the bezel)
 
     def __init__(self, bridge, landscape, ctrl_as_cmd, aspect, frame=False):
         super().__init__()
@@ -245,6 +246,8 @@ class Overlay(QWidget):
         self.last = (0.5, 0.5)                # last pointer position sent, phone fractions
         self.wheel_acc = [0, 0]               # wheel/trackpad remainder, Qt angle units
         self.pan_sign = 1
+        self.close_hover = False
+        self.close_pressed = False
         self.setWindowTitle(CAPTION)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -297,6 +300,22 @@ class Overlay(QWidget):
         if self.frame:                        # outside the rounded edge: not ours, clicks fall through
             self.setMask(QRegion(self.outer_path().toFillPolygon().toPolygon()))
 
+    def close_rect(self):
+        """The close button: on the straight part of the top bezel, left of the
+        rounded corner; without a frame, in the window's top-right corner."""
+        d = self.CLOSE_D
+        if self.frame:
+            _, rad = self.screen_path()
+            orad = min(rad + self.bezel, self.OUTER_MAX * self.bezel)
+            cx, cy = self.width() - orad - d, self.bezel / 2
+        else:
+            cx, cy = self.width() - d, d
+        return QRectF(cx - d / 2, cy - d / 2, d, d)
+
+    def on_close(self, pos):
+        # a little more than the circle, so it is easy to hit
+        return self.close_rect().adjusted(-4, -4, 4, 4).contains(pos)
+
     def screen_path(self):
         r = self.phone_rect()
         rad = self.CORNER * min(r.width(), r.height())
@@ -330,6 +349,20 @@ class Overlay(QWidget):
             p.setPen(QColor(INK_TEXT))
             for i, t in enumerate(text):
                 p.drawText(QPointF(r.x() + 10, r.y() + rad * 0.6 + 16 + 18 * i), t)
+        self.paint_close(p)
+
+    def paint_close(self, p):
+        c = self.close_rect()
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(INK_GREYS[3] if self.close_hover else INK_GREYS[1]))
+        p.drawEllipse(c)
+        p.setPen(QPen(QColor(INK_WHITE if self.close_hover else INK_GREYS[5]), 1.5,
+                      cap=Qt.PenCapStyle.RoundCap))
+        k = c.width() * 0.28
+        m = c.center()
+        p.drawLine(QPointF(m.x() - k, m.y() - k), QPointF(m.x() + k, m.y() + k))
+        p.drawLine(QPointF(m.x() - k, m.y() + k), QPointF(m.x() + k, m.y() - k))
+        p.setBrush(Qt.BrushStyle.NoBrush)
 
     # mouse
     def _abs(self, pos, buttons):
@@ -337,6 +370,12 @@ class Overlay(QWidget):
         self.bridge.send(f"abs {x:.4f} {y:.4f} {buttons}")
 
     def mouseMoveEvent(self, ev):
+        hover = self.on_close(ev.position()) and not self.buttons
+        if hover != self.close_hover:
+            self.close_hover = hover
+            self.update()
+        if hover:
+            return                            # over the close button: not the phone's
         x, y, inside = self.to_phone(ev.position())
         if inside or self.buttons:
             self.last = (x, y)
@@ -349,7 +388,15 @@ class Overlay(QWidget):
         return {Qt.MouseButton.LeftButton: 1, Qt.MouseButton.RightButton: 2,
                 Qt.MouseButton.MiddleButton: 4}.get(b, 0)
 
+    def leaveEvent(self, ev):
+        if self.close_hover:
+            self.close_hover = False
+            self.update()
+
     def mousePressEvent(self, ev):
+        if not self.buttons and self.on_close(ev.position()):
+            self.close_pressed = ev.button() == Qt.MouseButton.LeftButton
+            return                            # close button: never sent to the phone
         x, y, inside = self.to_phone(ev.position())
         if not inside and not self.buttons:
             if self.frame and ev.button() == Qt.MouseButton.LeftButton and self.windowHandle():
@@ -365,6 +412,11 @@ class Overlay(QWidget):
         self._abs(ev.position(), self.buttons)
 
     def mouseReleaseEvent(self, ev):
+        if self.close_pressed:
+            self.close_pressed = False
+            if ev.button() == Qt.MouseButton.LeftButton and self.on_close(ev.position()):
+                QApplication.instance().quit()
+            return
         if not self.buttons:
             return
         self.buttons &= ~self._button_bit(ev.button())
