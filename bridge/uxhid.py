@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""uxtouch BLE HID spike daemon.
+"""ux-glass Bluetooth LE HID bridge.
 
 Presents this PC to an iPhone as a Bluetooth LE HID (HID over GATT) keyboard +
 pointer, using only BlueZ's D-Bus API (no sudo, no bluetoothd config change).
 Commands arrive on a Unix socket (see hidctl.py) so each test step is one plain
 command and every report sent is logged.
 
-  python3 uxhid.py [--mode all|rel|abs|touch] [--name uxtouch] [--agent]
+  python3 uxhid.py [--mode all|rel|abs|touch] [--name NAME] [--agent]
 
 Stop with Ctrl-C or SIGTERM: the advertisement and GATT application are
 unregistered on exit, leaving the adapter as it was.
@@ -42,7 +42,7 @@ ADV_IFACE = "org.bluez.LEAdvertisement1"
 AGENT_IFACE = "org.bluez.Agent1"
 AGENT_MGR = "org.bluez.AgentManager1"
 
-APP_PATH = "/org/uxtouch/hid"
+APP_PATH = "/org/uxglass/hid"
 SOCK_PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "ux-glass-hid.sock")
 
 
@@ -182,7 +182,7 @@ class Descriptor(dbus.service.Object):
 
 
 class Advertisement(dbus.service.Object):
-    PATH = "/org/uxtouch/adv0"
+    PATH = "/org/uxglass/adv0"
 
     def __init__(self, bus, name):
         self.name = name
@@ -208,7 +208,7 @@ class Advertisement(dbus.service.Object):
 
 class Agent(dbus.service.Object):
     """Just Works agent: accepts pairing without a PIN, logging every call."""
-    PATH = "/org/uxtouch/agent"
+    PATH = "/org/uxglass/agent"
 
     def __init__(self, bus):
         super().__init__(bus, self.PATH)
@@ -545,7 +545,7 @@ def serve(cmds):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=sorted(D.MODES), default="all")
-    ap.add_argument("--name", default="uxtouch")
+    ap.add_argument("--name", help="advertised name (default: this PC's Bluetooth name)")
     ap.add_argument("--adapter", default="/org/bluez/hci0")
     ap.add_argument("--demo", type=float, default=0, metavar="SECONDS",
                     help="once the phone subscribes to the relative mouse, move the pointer in a square for SECONDS")
@@ -562,6 +562,8 @@ def main():
     props = dbus.Interface(adapter, PROP_IFACE)
     log("adapter", props.Get("org.bluez.Adapter1", "Address"),
         "powered", bool(props.Get("org.bluez.Adapter1", "Powered")))
+    if not args.name:                         # advertise as the PC the phone is paired with
+        args.name = str(props.Get("org.bluez.Adapter1", "Alias"))
 
     dev = HidDevice(bus, args.mode)
     log("mode", args.mode, "report map", len(D.report_map(args.mode)), "bytes:",

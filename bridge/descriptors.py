@@ -1,4 +1,4 @@
-"""HID report descriptors and report builders for the uxtouch BLE HID spike.
+"""HID report descriptors and report builders for the ux-glass Bluetooth LE HID bridge.
 
 Each pointer flavour lives in its own top-level application collection with its
 own report ID, so one report map can offer several and we can observe which
