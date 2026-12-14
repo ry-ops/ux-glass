@@ -34,6 +34,24 @@ Nothing else on the host changes.
    Afterwards the phone lists the PC under its Bluetooth name and reconnects by itself whenever
    `uxhid.py` starts, including after a mode change.
 
+### If the phone is connected but clicks do nothing
+
+Every report in the bridge log says `(not subscribed)`, and the log shows no
+`notify-on input-report-…` lines after the phone connects. Check the link type
+with `hcitool con`: the bridge needs an `LE` link. If only an `ACL` (classic) link
+is up, the phone is paired with the PC as a phone accessory (audio, calls), not
+as ux-glass's keyboard and pointer. That pairing can come from pairing the phone
+with the PC some other way, outside ux-glass. Re-pair:
+
+1. On the phone: Settings › Bluetooth › ⓘ next to the PC › Forget This Device.
+2. On the PC: `bluetoothctl remove <phone-address>`.
+3. With ux-glass running, on the phone: Settings › Bluetooth › Other Devices ›
+   the PC › Pair.
+
+The bridge log then shows a `read report-map` and `notify-on input-report-1` to
+`-4` within a few seconds. A working pairing shows up in the log as a device with a random
+address, separate from the phone's own (classic) entry.
+
 ## Run
 
 ```
