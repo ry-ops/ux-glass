@@ -340,18 +340,21 @@ class Overlay(QWidget):
         p.fillPath(screen, QColor(0, 0, 0, 1))
         if self.frame:
             outer = self.outer_path()
+            # the dark parts reach 1 px into the screen: where the screen's edge
+            # falls between pixels, no light seam of the mirror window shows
+            inner = QPainterPath()
+            inner.addRoundedRect(r.adjusted(1, 1, -1, -1), rad - 1, rad - 1)
             if self.hovered:
-                p.fillPath(outer.subtracted(screen), QColor(INK_BG))
-                p.setPen(QPen(QColor(INK_GREYS[2] if ok else "#E6E4E4"), 1))
-                p.drawPath(outer)             # hairline outer edge, white-ish on error
+                p.fillPath(outer.subtracted(inner), QColor(INK_BG))
+                if not ok:                    # a light outer edge only on a bridge error
+                    p.setPen(QPen(QColor("#E6E4E4"), 1))
+                    p.drawPath(outer)
             else:
                 p.fillPath(outer.subtracted(screen), QColor(0, 0, 0, 1))
                 # still round the mirror's square corners and cover the light
                 # outline KWin draws around its window, with a thin dark edge
                 edge = QPainterPath()
                 edge.addRect(r.adjusted(-self.EDGE, -self.EDGE, self.EDGE, self.EDGE))
-                inner = QPainterPath()                # 1 px inside: no light seam at the edge
-                inner.addRoundedRect(r.adjusted(1, 1, -1, -1), rad - 1, rad - 1)
                 p.fillPath(edge.subtracted(inner), QColor(INK_BG))
         else:
             p.fillRect(self.rect(), QColor(0, 0, 0, 1))
