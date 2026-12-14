@@ -229,6 +229,7 @@ class Overlay(QWidget):
     OUTER_MAX = 3.0                           # leaves ~1.5 px margin for antialiasing
     CORNER = 0.14                             # iPhone screen corner radius / screen width
     GRIP = 48                                 # px: bezel area near the bottom-right corner that resizes
+    EDGE = 3                                  # px of dark edge around the screen when not hovered
     CLOSE_D = 12                              # px: close button diameter (fits inside the bezel)
 
     def __init__(self, bridge, landscape, ctrl_as_cmd, aspect, frame=False):
@@ -345,6 +346,13 @@ class Overlay(QWidget):
                 p.drawPath(outer)             # hairline outer edge, white-ish on error
             else:
                 p.fillPath(outer.subtracted(screen), QColor(0, 0, 0, 1))
+                # still round the mirror's square corners and cover the light
+                # outline KWin draws around its window, with a thin dark edge
+                edge = QPainterPath()
+                edge.addRect(r.adjusted(-self.EDGE, -self.EDGE, self.EDGE, self.EDGE))
+                inner = QPainterPath()                # 1 px inside: no light seam at the edge
+                inner.addRoundedRect(r.adjusted(1, 1, -1, -1), rad - 1, rad - 1)
+                p.fillPath(edge.subtracted(inner), QColor(INK_BG))
         else:
             p.fillRect(self.rect(), QColor(0, 0, 0, 1))
             if self.hovered or not ok:
@@ -379,6 +387,7 @@ class Overlay(QWidget):
         self.bridge.send(f"abs {x:.4f} {y:.4f} {buttons}")
 
     def mouseMoveEvent(self, ev):
+        self.set_hovered(True)
         hover = self.on_close(ev.position()) and not self.buttons
         if hover != self.close_hover:
             self.close_hover = hover
@@ -397,14 +406,18 @@ class Overlay(QWidget):
         return {Qt.MouseButton.LeftButton: 1, Qt.MouseButton.RightButton: 2,
                 Qt.MouseButton.MiddleButton: 4}.get(b, 0)
 
+    def set_hovered(self, on):
+        if on != self.hovered:
+            self.hovered = on
+            if not on:
+                self.close_hover = False
+            self.update()
+
     def enterEvent(self, ev):
-        self.hovered = True
-        self.update()
+        self.set_hovered(True)
 
     def leaveEvent(self, ev):
-        self.hovered = False
-        self.close_hover = False
-        self.update()
+        self.set_hovered(False)
 
     def mousePressEvent(self, ev):
         if not self.buttons and self.on_close(ev.position()):
@@ -418,6 +431,9 @@ class Overlay(QWidget):
                     self.windowHandle().startSystemResize(Qt.Edge.RightEdge | Qt.Edge.BottomEdge)
                 else:
                     self.windowHandle().startSystemMove()
+                # The compositor runs the move/resize, and Qt gets no leave event
+                # afterwards: hide the frame now, the next move over it shows it again.
+                self.set_hovered(False)
             return                            # bezel or black bars: never sent to the phone
         held = self.buttons
         self.buttons |= self._button_bit(ev.button())

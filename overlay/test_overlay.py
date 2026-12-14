@@ -289,6 +289,16 @@ class FrameModeTest(unittest.TestCase):
         self.assertFalse(o.hovered)
         self.assertFalse(o.close_hover)
 
+    def test_frame_hides_when_a_window_move_starts(self):
+        o, _ = self.make()
+        o.show()
+        o.enterEvent(None)
+        o.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, 2, 300))   # on the bezel
+        self.assertFalse(o.hovered)
+        o.mouseMoveEvent(mouse(QEvent.Type.MouseMove, 2, 310, Qt.MouseButton.NoButton))
+        self.assertTrue(o.hovered)
+        o.hide()
+
     def test_close_button_quits_and_sends_nothing(self):
         o, b = self.make()
         self.assertEqual(self.click_close(o), [1])
