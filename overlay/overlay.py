@@ -248,6 +248,7 @@ class Overlay(QWidget):
         self.pan_sign = 1
         self.close_hover = False
         self.close_pressed = False
+        self.hovered = False                  # the frame and close button show only on hover
         self.setWindowTitle(CAPTION)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -324,7 +325,10 @@ class Overlay(QWidget):
         return path, rad
 
     # painting: in frame mode a rounded m0n0 bezel whose inner edge covers the
-    # mirror's square corners; otherwise a thin frame. Text only on errors.
+    # mirror's square corners; otherwise a thin frame. Both, and the close
+    # button, show only while the pointer is over the window; otherwise the
+    # bezel is filled almost transparent, so it still takes clicks and drags.
+    # Text only on errors.
     def paintEvent(self, ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -335,13 +339,17 @@ class Overlay(QWidget):
         p.fillPath(screen, QColor(0, 0, 0, 1))
         if self.frame:
             outer = self.outer_path()
-            p.fillPath(outer.subtracted(screen), QColor(INK_BG))
-            p.setPen(QPen(QColor(INK_GREYS[2] if ok else "#E6E4E4"), 1))
-            p.drawPath(outer)                 # hairline outer edge, white-ish on error
+            if self.hovered:
+                p.fillPath(outer.subtracted(screen), QColor(INK_BG))
+                p.setPen(QPen(QColor(INK_GREYS[2] if ok else "#E6E4E4"), 1))
+                p.drawPath(outer)             # hairline outer edge, white-ish on error
+            else:
+                p.fillPath(outer.subtracted(screen), QColor(0, 0, 0, 1))
         else:
             p.fillRect(self.rect(), QColor(0, 0, 0, 1))
-            p.setPen(QPen(QColor(INK_GREY) if ok else QColor(230, 60, 60, 200), 1 if ok else 2))
-            p.drawRect(r.adjusted(1, 1, -1, -1))
+            if self.hovered or not ok:
+                p.setPen(QPen(QColor(INK_GREY) if ok else QColor(230, 60, 60, 200), 1 if ok else 2))
+                p.drawRect(r.adjusted(1, 1, -1, -1))
         if not ok:
             p.setFont(QFont("Sans", 9))
             text = [self.bridge.last_error]
@@ -349,7 +357,8 @@ class Overlay(QWidget):
             p.setPen(QColor(INK_TEXT))
             for i, t in enumerate(text):
                 p.drawText(QPointF(r.x() + 10, r.y() + rad * 0.6 + 16 + 18 * i), t)
-        self.paint_close(p)
+        if self.hovered:
+            self.paint_close(p)
 
     def paint_close(self, p):
         c = self.close_rect()
@@ -388,10 +397,14 @@ class Overlay(QWidget):
         return {Qt.MouseButton.LeftButton: 1, Qt.MouseButton.RightButton: 2,
                 Qt.MouseButton.MiddleButton: 4}.get(b, 0)
 
+    def enterEvent(self, ev):
+        self.hovered = True
+        self.update()
+
     def leaveEvent(self, ev):
-        if self.close_hover:
-            self.close_hover = False
-            self.update()
+        self.hovered = False
+        self.close_hover = False
+        self.update()
 
     def mousePressEvent(self, ev):
         if not self.buttons and self.on_close(ev.position()):

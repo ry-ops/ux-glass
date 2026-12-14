@@ -279,6 +279,16 @@ class FrameModeTest(unittest.TestCase):
             app.quit = real
         return quit_calls
 
+    def test_frame_and_close_button_show_only_on_hover(self):
+        o, _ = self.make()
+        self.assertFalse(o.hovered)
+        o.enterEvent(None)
+        self.assertTrue(o.hovered)
+        o.close_hover = True
+        o.leaveEvent(None)
+        self.assertFalse(o.hovered)
+        self.assertFalse(o.close_hover)
+
     def test_close_button_quits_and_sends_nothing(self):
         o, b = self.make()
         self.assertEqual(self.click_close(o), [1])
