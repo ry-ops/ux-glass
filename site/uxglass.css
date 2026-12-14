@@ -1,0 +1,276 @@
+/* ux-glass's own accent and the layout pieces the shared stylesheet doesn't cover.
+   One accent per project (ry-ops house rule): glass teal, the colour of light through glass. It marks
+   the control path, the Bluetooth lane ux-glass adds; AirPlay, which UxPlay already does, rides the
+   page's ink. No animation lives here: motion is the SMIL in the SVG (begin="indefinite"), started by
+   site.js, and the demo's own transitions live only under .play. */
+:root{
+  --accent:light-dark(#127a7f,#5fc9cc);
+  --accent-ink:light-dark(#0d6266,#8fdfe0);
+  --accent-wash:light-dark(#d9ecec,#16292a);
+  --glass:light-dark(rgba(18,122,127,.07),rgba(95,201,204,.07));
+}
+
+/* Phones: at least 20 px of margin either side, and clear of the iPhone's rounded corners and notch
+   in landscape (viewport-fit=cover). Tablet 28 px, desktop 32 px. */
+.wrap{padding-inline:max(20px,env(safe-area-inset-left),env(safe-area-inset-right))}
+@media (min-width:700px){.wrap{padding-inline:max(28px,env(safe-area-inset-left),env(safe-area-inset-right))}}
+@media (min-width:1100px){.wrap{padding-inline:max(32px,env(safe-area-inset-left),env(safe-area-inset-right))}}
+.foot{padding-bottom:max(28px,env(safe-area-inset-bottom))}
+
+/* Hero: the glass sheen behind the art; four facts in a row */
+.facts{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* the counter sits inside the number, with its unit after it */
+.facts b span{display:inline;font:inherit;color:inherit;margin:0;line-height:inherit}
+@media (max-width:900px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.facts li:nth-child(n){padding-left:0;border-right:0}}
+.heroart{background:linear-gradient(160deg,var(--desk),var(--panel) 70%)}
+.lab{display:flex;align-items:flex-start;gap:10px;margin:22px 0 0;font-size:14.5px;color:var(--stone)}
+.lab .mark{width:18px;height:20px;color:var(--ink);flex:none;margin-top:1px}
+.lab a{color:var(--ink)}
+.exp{display:inline-block;font:600 11px/1 var(--mono);text-transform:uppercase;letter-spacing:.08em;padding:6px 9px;
+  border:1px solid var(--accent);color:var(--accent-ink);border-radius:999px;margin-left:8px;vertical-align:3px}
+
+/* Cards: six parts, two rows of three */
+.cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cards li:nth-child(odd){padding-left:0;border-left:0}.cards li:nth-child(even){padding-left:22px;border-left:1px solid var(--rule)}}
+@media (max-width:520px){.cards{grid-template-columns:minmax(0,1fr)}.cards li,.cards li:nth-child(even){padding-left:0;border-left:0}
+  .cards li{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px;padding:16px 0}
+  .cards li .n{display:none}.cards li .ico{grid-row:1/3;margin:2px 0 0}.cards li h3{margin-top:0}.cards li p{margin-bottom:0}}
+.ico .a{stroke:var(--accent)}
+
+/* Plain lists, spec sheets, tables */
+.plainlist{margin:16px 0 18px;padding-left:1.2rem;display:grid;gap:.7rem;color:var(--ink2);max-width:75ch}
+.spec{margin:26px 0 0;border-top:1px solid var(--ink)}
+.spec>div{display:grid;grid-template-columns:170px minmax(0,1fr);gap:4px 20px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.spec dt{font:600 12px/1.8 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--stone)}
+.spec dd{margin:0}
+@media (max-width:520px){.spec>div{grid-template-columns:minmax(0,1fr)}}
+.warn.note{border-style:dashed}
+.tbl td code{white-space:nowrap}
+@media (max-width:700px){.tbl th[scope=row]{white-space:normal}.tbl th,.tbl td{padding-right:10px}.tbl td code{white-space:normal}}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;margin-top:30px}
+@media (max-width:860px){.cols2{grid-template-columns:minmax(0,1fr);gap:28px}}
+.cols2 h3{font-size:20px;margin:0 0 10px}
+.ticks{list-style:none;margin:1.2rem 0 1.5rem;padding:0;display:grid;gap:.6rem;max-width:80ch}
+.ticks li{position:relative;padding-left:1.8rem;color:var(--ink2)}
+.ticks li::before{content:"";position:absolute;left:0;top:.15em;width:1.1rem;height:1.1rem;border-radius:50%;background:var(--accent);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E") center/70% no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E") center/70% no-repeat}
+pre:has(>.copy){padding-right:86px}
+
+/* --- The live demo ----------------------------------------------------------------------------
+   A mock mirror window that answers the mouse and keyboard the way overlay/overlay.py does, and a
+   log of the exact lines and Bluetooth reports. Nothing leaves the page. */
+.demo{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:34px;align-items:start}
+@media (max-width:860px){.demo{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;justify-self:center;width:min(100%,320px)}
+.mirror{position:relative;aspect-ratio:1320/2868;width:100%;border-radius:14% / 6.4%;background:#231F20;padding:11px;
+  box-shadow:0 0 0 1px #4A4647,0 24px 48px -20px rgba(0,0,0,.45);outline:none;touch-action:none;cursor:default}
+.mirror:focus-visible{box-shadow:0 0 0 1px #4A4647,0 0 0 4px var(--accent)}
+.mirror .scr{position:relative;width:100%;height:100%;border-radius:12% / 5.6%;overflow:hidden;background:#14232b}
+.mirror .scr svg{display:block;width:100%;height:100%}
+.mirror .x{position:absolute;left:50%;top:-1px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#3A3637}
+.mirror .x::before,.mirror .x::after{content:"";position:absolute;left:5.5px;top:2.5px;width:1px;height:7px;background:#E6E4E4;transform:rotate(45deg)}
+.mirror .x::after{transform:rotate(-45deg)}
+.mirror .grip{position:absolute;right:4px;bottom:4px;width:12px;height:12px;border-right:2px solid #8E8A8B;border-bottom:2px solid #8E8A8B;border-bottom-right-radius:10px}
+.mirror .dot{position:absolute;left:0;top:0;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:rgba(142,142,147,.92);
+  border:1px solid rgba(255,255,255,.75);pointer-events:none;opacity:0}
+.mirror.on .dot{opacity:1}
+.mirror .rip{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid #fff;pointer-events:none;opacity:0}
+.play .mirror .rip.go{animation:rip .45s ease-out}
+@keyframes rip{from{transform:scale(.2);opacity:.9}to{transform:scale(1);opacity:0}}
+.still .mirror .rip{display:none}
+@media (prefers-reduced-motion:reduce){.mirror .rip{display:none}}
+.mirror .page{position:absolute;inset:0}
+.mirror .page[hidden]{display:none}
+.note{position:absolute;inset:0;background:#fbfaf7;color:#1c1c1e;font:400 13px/1.45 var(--sans);padding:44px 14px 14px}
+.note .nav{position:absolute;left:12px;right:12px;top:22px;display:flex;justify-content:space-between;color:#b98a00;font-weight:600;font-size:12px}
+.note .when{text-align:center;color:#8e8e93;font-size:10px;margin:4px 0 10px}
+.note h4{font:700 17px/1.2 var(--sans);margin:0 0 6px;color:#1c1c1e}
+.note .txt{white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.4em}
+.note .txt::after{content:"";display:inline-block;width:1.5px;height:1.05em;background:#d9a200;vertical-align:-.15em;margin-left:1px}
+.pad{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;justify-content:center}
+.pad button,.wire button{font:500 14px/1 var(--sans);padding:10px 14px;min-height:40px;border-radius:999px;border:1px solid var(--rule);
+  background:var(--panel);color:var(--ink);cursor:pointer}
+.pad button:hover,.wire button:hover{border-color:var(--ink)}
+.pad button:focus-visible,.wire button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wire{min-width:0}
+.wire .hd{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px}
+.wire .hd b{font:600 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--stone)}
+.log{list-style:none;margin:0;padding:12px 14px;border-radius:14px;background:var(--code);color:#e9e6df;font:500 12.5px/1.65 var(--mono);
+  min-height:300px;max-height:420px;overflow:auto}
+.log li{display:grid;grid-template-columns:minmax(0,1fr);padding:6px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.log li:last-child{border-bottom:0}
+.log .ln{color:#fff;overflow-wrap:anywhere}
+.log .ln i{font-style:normal;color:#8fdfe0}
+.log .rp{color:#a9a49a;overflow-wrap:anywhere}
+.log .rp b{font-weight:500;color:#e6c87a}
+.log .why{color:#7d7a73;font-family:var(--sans);font-size:12px}
+.hint{color:var(--stone);font-size:14.5px;margin:12px 0 0}
+html:not(.js) .pad,html:not(.js) .wire .hd button{display:none}
+
+/* --- Mock-ups of ux-glass's own windows, in its m0n0 ink colours (overlay/ui.py) ---------------- */
+.mocks{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:34px;align-items:start}
+@media (max-width:860px){.mocks{grid-template-columns:minmax(0,1fr)}}
+.mock{background:#231F20;color:#E6E4E4;border:1px solid #4A4647;border-radius:12px;font:400 14px/1.4 var(--sans);
+  box-shadow:0 24px 48px -24px rgba(0,0,0,.5)}
+.mock .mt{font-weight:600;color:#FFFFFF}
+.tray{padding:6px;max-width:300px;justify-self:center;width:100%;border-radius:8px}
+.tray ul{list-style:none;margin:0;padding:0}
+.tray li{padding:7px 12px 7px 30px;border-radius:5px;position:relative;font-size:13.5px}
+.tray li.sep{height:1px;padding:0;margin:5px 4px;background:#3A3637}
+.tray li.dim{color:#A8A49B;color:#A8A4A5}
+.tray li.sel{background:#3A3637}
+.tray li.chk::before{content:"";position:absolute;left:9px;top:50%;width:12px;height:12px;margin-top:-6px;border:1.5px solid #8E8A8B;border-radius:3px}
+.tray li.chk.on::before{background:#E6E4E4;border-color:#E6E4E4;
+  -webkit-mask:none;box-shadow:inset 0 0 0 2.5px #231F20}
+.trayat{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin:10px 0 0;color:var(--stone);font:500 12.5px/1 var(--mono)}
+.trayat svg{width:22px;height:22px}
+.help{max-width:520px;padding:20px 22px}
+.help .bar{display:flex;justify-content:space-between;align-items:center;font:500 12px/1 var(--mono);color:#8E8A8B;margin:-6px -6px 14px;padding:0 6px 12px;border-bottom:1px solid #3A3637}
+.help .bar span:last-child{width:12px;height:12px;border-radius:50%;background:#3A3637}
+.help h4{margin:0;font:650 22px/1.2 var(--sans);color:#FFFFFF}
+.help .sub{margin:4px 0 14px;color:#A8A4A5}
+.help table{width:100%;border-collapse:collapse}
+.help td{padding:5px 0;vertical-align:top;border-top:1px solid #2E2A2B;font-size:13.5px}
+.help td:first-child{width:44%;padding-right:12px}
+.help .k{display:inline-block;padding:2px 7px;margin:1px 2px 1px 0;background:#3A3637;border:1px solid #4A4647;border-radius:6px;font:500 12px/1.4 var(--mono);color:#FFFFFF}
+.help .hn{margin:14px 0 0;color:#A8A4A5;font-size:13px}
+.help .close{display:flex;justify-content:flex-end;margin-top:14px}
+.help .close span{padding:7px 16px;border:1px solid #4A4647;border-radius:8px;background:#2E2A2B}
+.dialog{max-width:460px;padding:18px 20px;margin-top:22px}
+.dialog p{margin:6px 0 0;color:#E6E4E4;font-size:13.5px}
+.dialog .close{display:flex;justify-content:flex-end;margin-top:14px}
+.dialog .close span{padding:6px 16px;border:1px solid #4A4647;border-radius:8px;background:#2E2A2B}
+@media (max-width:520px){.help{padding:16px}.help td{display:block;width:auto;border-top:0;padding:2px 0}.help td:first-child{width:auto;padding-top:9px;border-top:1px solid #2E2A2B}}
+
+/* Build log: the spike's rounds, one row each */
+.rounds{list-style:none;margin:28px 0 0;padding:0}
+.rounds li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 22px;padding:16px 0;border-top:1px solid var(--rule)}
+.rounds time{font:600 13px/1.6 var(--mono);color:var(--accent-ink)}
+.rounds p{margin:0;color:var(--ink2)}
+@media (max-width:520px){.rounds li{grid-template-columns:minmax(0,1fr)}}
+
+/* --- Scene paint ------------------------------------------------------------------------------
+   The SVG scenes (site/art.py) are drawn with class names; this is their paint. Real objects keep
+   their own colours in both themes: the iPhone is a black phone with its own screen, the mirror's
+   frame wears the m0n0 ink colours, the PC is a dark monitor on a light Plasma desktop. Labels,
+   lanes and marks ride the page's tokens. */
+.art{font-family:var(--sans)}
+.art .bg{fill:transparent}
+.art .shadow{fill:#000;opacity:.16}
+.art .fshadow{fill:#000;opacity:.2}
+.art .phbody{fill:#1c1c1e;stroke:#3a3a3c;stroke-width:1.2}
+.art .phside{fill:#2c2c2e}
+.art .sbar{font:600 6.2px var(--sans);fill:#fff}
+.art .sbar.dark{fill:#1c1c1e}
+.art path.sbar{font:inherit}
+.art .sbarb{fill:none;stroke:#fff;stroke-width:.6}
+.art .napp{font:500 5.6px var(--sans);fill:#1c1c1e}
+.art .napp.acc{fill:#b98a00}
+.art .napp.b{font-weight:650}
+.art .nmeta{font:400 3.6px var(--sans);fill:#8e8e93}
+.art .ntitle{font:700 8px var(--sans);fill:#1c1c1e}
+.art .nbody{font:400 5.6px var(--sans);fill:#1c1c1e}
+.art .stitle{font:700 9px var(--sans);fill:#1c1c1e}
+.art .srow{font:400 5.1px var(--sans);fill:#1c1c1e}
+.art .srow.dim{fill:#8e8e93}
+.art .swon{fill:#34c759}
+.art .swoff{fill:#e3e3e8}
+.art .miniframe{fill:#1c1c1e;stroke:#3a3a3c}
+/* the PC */
+.art .bezelpc{fill:#1b1d1f;stroke:#33363a}
+.art .stand{fill:#2a2d30}
+.art .standbase{fill:#2a2d30}
+.art .clock{font:500 9px var(--sans);fill:#e6e4e4}
+.art .deskcard{fill:url(#desk);stroke:#33363a;stroke-width:6}
+.art .cursor path{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+/* lanes: AirPlay in ink, Bluetooth in the accent */
+.art .flow{fill:none;stroke-width:2;stroke-linecap:round}
+.art .flow.air{stroke:var(--stone);stroke-dasharray:2 6}
+.art .flow.bt{stroke:var(--accent)}
+.art .pulse.air{fill:var(--ink2)}
+.art .pulse.bt{fill:var(--accent)}
+.art .lane{font:650 12px var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.art .lane.air{fill:var(--stone)}
+.art .lane.bt{fill:var(--accent-ink)}
+.art .ripple{fill:none;stroke:#fff;stroke-width:2}
+.art .ripple.pc{stroke:var(--accent)}
+.art .cap{font:500 13px var(--sans);fill:var(--stone)}
+.art .cap.mono{font:500 12.5px var(--mono);fill:var(--ink2)}
+.art .cap.mono.acc{fill:var(--accent-ink)}
+.art .tickline{stroke:var(--rule);stroke-width:2;fill:none}
+.art .tickring{fill:var(--bg);stroke:var(--rule);stroke-width:2}
+.art .tickdot{fill:var(--accent)}
+.art .tickval{font:650 15px var(--mono);fill:var(--accent-ink)}
+.art .ticklabel{font:500 13px var(--sans);fill:var(--stone)}
+/* how a click travels */
+.art .node rect{fill:var(--panel);stroke:var(--rule)}
+.art .node .lit{fill:none;stroke:var(--accent);stroke-width:1.8}
+.art .boxtitle{font:700 14px var(--sans);fill:var(--ink)}
+.art .boxline{font:500 12px var(--mono);fill:var(--stone)}
+.art .boxsub{font:400 13px var(--sans);fill:var(--ink2)}
+.art .pill rect{fill:var(--bg);stroke:var(--rule)}
+.art .pill text{font:600 12px var(--sans);fill:var(--ink2)}
+/* gestures */
+.art .gtitle{font:650 16px var(--sans);fill:var(--ink)}
+.art .gres{font:600 14px var(--mono);fill:var(--accent-ink)}
+.art .keycap rect{fill:var(--panel);stroke:var(--ink2);stroke-width:1.4}
+.art .keycap .press,.art .mouse .press{fill:var(--accent);stroke:none}
+.art .keycap text{font:650 12px var(--mono);fill:var(--ink)}
+.art .mouse rect,.art .mouse path{fill:var(--panel);stroke:var(--ink2);stroke-width:1.4}
+.art .mouse .wheel{fill:var(--accent);stroke:none}
+.art .flick{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
+/* frame mode */
+.art .wtitle{font:600 11px var(--sans);fill:#3b3e42}
+.art .leader{fill:none;stroke:var(--rule);stroke-width:1.4}
+.art .flabel{font:500 14px var(--sans);fill:var(--ink2)}
+/* accuracy */
+.art .scr{fill:#14232b;stroke:#3a3a3c;stroke-width:6}
+.art .target{fill:none;stroke:#e6e4e4;stroke-width:1.4}
+.art .cross{stroke:#e6e4e4;stroke-width:1;opacity:.55}
+.art .err{stroke:#8fdfe0;stroke-width:1.6}
+.art .hit{fill:#8fdfe0}
+.art .hit.big{fill:var(--accent)}
+.art .bignum{font:700 44px var(--sans);fill:var(--ink);letter-spacing:-.02em}
+.art .lanelabel{font:650 13px var(--mono);text-transform:uppercase;letter-spacing:.06em;fill:var(--stone)}
+.art .rowlabel{font:600 14px var(--sans);fill:var(--ink)}
+.art .barbg{fill:var(--soft)}
+.art .barfill{fill:var(--stone)}
+.art .axis{font:500 12px var(--mono);fill:var(--stone)}
+.art .axisv{font:600 13px var(--mono);fill:var(--accent-ink)}
+.art .axisv.inv{fill:var(--bg)}
+.art .hair{fill:none;stroke:var(--rule);stroke-width:1}
+/* restarts */
+.art .run{fill:var(--accent);opacity:.85}
+.art .crash{stroke:var(--ink);stroke-width:2.4;stroke-linecap:round}
+.art .wait{stroke:var(--stone);stroke-width:1.6;stroke-dasharray:3 3}
+.art .waitl{font:600 12.5px var(--mono);fill:var(--stone)}
+.art .stopl{font:700 13px var(--mono);fill:var(--ink)}
+.art .dlg{fill:#231F20;stroke:#4A4647}
+.art .dlgt{font:650 13px var(--sans);fill:#FFFFFF}
+.art .dlgm{font:400 11.5px var(--sans);fill:#E6E4E4}
+/* phone setup */
+.art .stepn{font:650 22px var(--sans);fill:var(--accent)}
+.art .stephead{font:650 15px var(--sans);fill:var(--ink)}
+/* phones: the narrow scenes are drawn 440 wide and shown at ~350, so their small type steps up */
+.art.narrow .tickval{font-size:18px}
+.art.narrow .ticklabel{font-size:16px}
+.art.narrow .cap{font-size:15px}
+.art.narrow .lane{font-size:14px}
+.art.narrow .boxline{font-size:13px}
+.art.narrow .flabel{font-size:15px}
+.art.narrow .gtitle{font-size:18px}
+.art.narrow .gres{font-size:16px}
+.art.narrow .stephead{font-size:12.5px}
+.art.narrow .dlgm{font-size:13px}
+.art.narrow .rowlabel{font-size:15px}
+
+/* The shared stylesheet sets transform-box:fill-box for other sites' CSS keyframes. ux-glass's scenes
+   move only with SMIL and place things with SVG transform attributes, which fill-box would anchor to
+   each group's bounding box instead of the user-space origin (a scaled screen lands in the wrong
+   place in real browsers; librsvg ignores it, so only a browser check catches it). Keep this last. */
+.art g,.art path,.art rect,.art circle{transform-box:view-box}
+/* long code in a table's first column wraps instead of widening the page */
+.tbl th[scope=row]{white-space:normal}
+@media (min-width:701px){.tbl th[scope=row]{min-width:8.5em}}
