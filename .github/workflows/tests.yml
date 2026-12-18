@@ -25,4 +25,4 @@ jobs:
         working-directory: overlay
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m unittest test_overlay test_services -v
+        run: python -m unittest test_overlay test_services test_settings -v

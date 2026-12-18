@@ -12,8 +12,9 @@ ux-glass is one app. It starts and watches the other pieces:
 - the **Bluetooth bridge**, which talks to the phone.
 
 Over the mirror it lays a rounded, phone-shaped frame that owns the mouse and
-keyboard. A tray icon holds the menu: Help, step aside, landscape, start on
-login, and Quit.
+keyboard. A tray icon holds the menu: Help, Settings, Debugging, step aside,
+landscape, start on login, and Quit. Debugging shows whether the phone is
+paired the way the pointer needs (Bluetooth LE), and how to fix it if not.
 
 ## Status and limits
 

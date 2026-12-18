@@ -677,7 +677,8 @@ def tray_checkable() -> set[str]:
 
 def helper_labels() -> list[str]:
     """The two helpers' labels as the tray's first line names them (overlay/overlay.py)."""
-    labels = re.findall(r'services\.Service\("\w+", services\.\w+\(\), log, changed, label="([^"]+)"\)?', text("overlay/overlay.py"))
+    labels = re.findall(r'services\.Service\("\w+", services\.\w+\([^()]*\), log, changed,\s*label="([^"]+)"',
+                        text("overlay/overlay.py"))
     need(len(labels) == 2, "the helpers' labels in overlay/overlay.py")
     return labels
 
