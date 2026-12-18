@@ -37,6 +37,7 @@ from PyQt6.QtWidgets import QApplication, QWidget
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import keymap  # noqa: E402
 import services  # noqa: E402
+import settings as settings_mod  # noqa: E402
 import ui  # noqa: E402
 
 CAPTION = "ux-glass"
@@ -78,6 +79,13 @@ class Bridge:
             self.hover = None                 # freeze the pending move where it is
             self.q.put(line)
 
+    def query(self, line, callback):
+        """Send line in order with everything else; callback(reply) runs on the
+        bridge thread with the reply ('' when the bridge isn't reachable)."""
+        with self.lock:
+            self.hover = None
+            self.q.put((line, callback))
+
     def hover_to(self, x, y, buttons=0):
         """Pointer move (hover, or drag with buttons held): only the latest
         move since the last explicit line is sent. Press/release go through
@@ -102,9 +110,11 @@ class Bridge:
             if not self.ok:
                 self.last_error = reply or "no reply"
                 log("bridge:", line, "->", reply)
+            return reply
         except OSError as e:
             self.ok = False
             self.last_error = f"bridge not reachable ({e.strerror or e})"
+            return ""
 
     def flush(self, timeout=1.0):
         """Wait until everything queued so far has been sent (or timeout)."""
@@ -121,6 +131,14 @@ class Bridge:
                 continue
             if isinstance(item, str):
                 self._call(item)
+                continue
+            if isinstance(item, tuple):
+                line, callback = item
+                reply = self._call(line)
+                try:
+                    callback(reply)
+                except Exception as e:        # a bad callback must not stop the bridge thread
+                    log("bridge: query callback failed:", e)
                 continue
             wait = HOVER_MIN_INTERVAL - (time.monotonic() - last_hover)
             if wait > 0:
@@ -237,6 +255,7 @@ class Overlay(QWidget):
         self.frame = frame
         self.bezel = self.BEZEL if frame else 0
         self.follower = None
+        self.settings = None                  # settings.Settings, set by main(); saves the mapping
         self.bridge = bridge
         self.landscape = landscape
         self.ctrl_as_cmd = ctrl_as_cmd
@@ -279,6 +298,8 @@ class Overlay(QWidget):
     def set_landscape(self, on):
         self.landscape = on
         log("mapping:", "landscape" if on else "portrait")
+        if self.settings is not None:
+            self.settings.set("landscape", bool(on))
         if self.follower and self.frame:
             self.follower.reload(self.view_aspect())
         self.update()
@@ -548,16 +569,24 @@ def refuse(text):
 
 def main():
     ap = argparse.ArgumentParser(prog="ux-glass")
+    # options left out fall back to the saved settings (~/.config/ux-glass/settings.json)
     ap.add_argument("--landscape", action="store_true")
     ap.add_argument("--no-ctrl-as-cmd", action="store_true", help="send PC Ctrl as Ctrl, not Cmd")
-    ap.add_argument("--aspect", default="1320:2868", help="phone screen W:H in portrait")
+    ap.add_argument("--aspect", help="phone screen W:H in portrait (default: from settings, 1320:2868)")
     ap.add_argument("--socket", default=SOCK, help="bridge control socket (uxhid.py)")
     ap.add_argument("--no-frame", action="store_true",
                     help="leave the mirror window's title bar and size alone (no bezel)")
     ap.add_argument("--attach", action="store_true",
                     help="use an UxPlay and bridge that are already running; don't start or stop them")
     args = ap.parse_args()
-    aw, ah = (float(v) for v in args.aspect.split(":"))
+    cfg = settings_mod.Settings()
+    try:
+        aspect = settings_mod.parse_aspect(args.aspect or cfg["aspect"])
+    except ValueError:
+        if args.aspect:
+            ap.error(f"--aspect {args.aspect}: expected W:H, e.g. 1320:2868")
+        log(f"settings: bad aspect {cfg['aspect']!r}; using the default")
+        aspect = settings_mod.parse_aspect(settings_mod.DEFAULTS["aspect"])
 
     app = QApplication(sys.argv)
     app.setApplicationName(CAPTION)
@@ -576,9 +605,14 @@ def main():
                        "started outside ux-glass. Quit it first, then start ux-glass.")
 
     bridge = Bridge(args.socket)
-    w = Overlay(bridge, args.landscape, not args.no_ctrl_as_cmd, aw / ah, frame=not args.no_frame)
+    w = Overlay(bridge, args.landscape or cfg["landscape"],
+                cfg["ctrl_as_cmd"] and not args.no_ctrl_as_cmd, aspect,
+                frame=cfg["frame"] and not args.no_frame)
+    w.pan_sign = -1 if cfg["pan_reversed"] else 1
+    w.settings = cfg
     w.show()
-    tray = ui.Tray(w, app)
+    ctx = ui.Context(w, bridge, cfg, attached=args.attach)
+    tray = ui.Tray(w, app, ctx)
     follower = KWinFollower(frame=w.frame, bezel=w.bezel)
     w.follower = follower
     QTimer.singleShot(300, lambda: follower.load(w.view_aspect()))   # after the window exists
@@ -588,6 +622,9 @@ def main():
 
     def changed(svc):
         tray.set_status(", ".join(f"{h.label}: {h.state}" for h in helpers))
+        if svc.name == "bridge" and svc.state == "running":
+            # a fresh bridge starts at its own default delay; give it the saved one
+            QTimer.singleShot(1500, ctx.apply_interval)
         if svc.state == "ended":               # UxPlay closed on purpose: the app ends with it
             log(f"{svc.label} exited normally; quitting ux-glass")
             app.quit()
@@ -604,11 +641,14 @@ def main():
     if not args.attach:
         helpers = [services.Service("uxplay", services.uxplay_argv(), log, changed, label="UxPlay",
                                     clean_exit_ends=True),
-                   services.Service("bridge", services.bridge_argv(), log, changed, label="Bluetooth")]
+                   services.Service("bridge", services.bridge_argv(cfg["bt_name"]), log, changed,
+                                    label="Bluetooth")]
+        ctx.helpers = helpers
         for h in helpers:
             h.start()
     else:
         tray.set_status("attached to a running UxPlay and bridge")
+        QTimer.singleShot(1500, ctx.apply_interval)
     watch.start(500)
     QTimer.singleShot(1500, lambda: bridge.send("status"))   # the bridge needs a moment to listen
 

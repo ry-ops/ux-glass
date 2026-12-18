@@ -50,6 +50,10 @@ def log(*a):
     print(time.strftime("%H:%M:%S"), f"{time.monotonic():.3f}", *a, flush=True)
 
 
+# the host that last read from the GATT server, and over which link ("LE", "BR/EDR")
+PEER = {"device": "", "link": ""}
+
+
 def uuid16(n):
     return f"0000{n:04x}-0000-1000-8000-00805f9b34fb"
 
@@ -125,8 +129,14 @@ class Characteristic(dbus.service.Object):
 
     @dbus.service.method(CHRC_IFACE, in_signature="a{sv}", out_signature="ay")
     def ReadValue(self, options):
+        device, link = str(options.get("device", "")), str(options.get("link", ""))
         log("read", self.name, f"offset={int(options.get('offset', 0))}",
-            f"device={options.get('device', '')}")
+            f"device={device}", f"link={link or '?'}")
+        if device:
+            PEER.update(device=device, link=link or "?")
+        if self.name == "report-map" and link == "BR/EDR":
+            log("WARNING: the phone reads the HID service over classic Bluetooth (BR/EDR). "
+                "iOS ignores a pointer on that link; re-pair the phone over LE (see bridge/README.md)")
         off = int(options.get("offset", 0))
         return ay(self.value[off:])
 
@@ -319,7 +329,8 @@ class Commands:
         return f(*a) or "ok"
 
     def c_status(self):
-        return f"ok mode={self.dev.mode} interval={self.interval} subscribed={self.dev.subscribed()}"
+        return (f"ok mode={self.dev.mode} interval={self.interval} subscribed={self.dev.subscribed()} "
+                f"link={PEER['link'] or '-'} device={PEER['device'] or '-'}")
 
     def c_interval(self, ms):
         self.interval = float(ms) / 1000
@@ -635,6 +646,8 @@ def main():
                                               or "Bonded" in changed):
             log("device", path, {str(k): bool(v) for k, v in changed.items()
                                  if k in ("Connected", "Paired", "Bonded")})
+            if "Connected" in changed and not changed["Connected"] and path == PEER["device"]:
+                PEER.update(device="", link="")
 
     bus.add_signal_receiver(on_props, dbus_interface=PROP_IFACE, signal_name="PropertiesChanged",
                             path_keyword="path")

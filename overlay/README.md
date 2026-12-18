@@ -51,6 +51,7 @@ Another way that needs no setup: the AssistiveTouch menu, Device › More.
 
 The phone icon in the panel tray opens the menu:
 - Help: every key, in a window styled after the m0n0 theme;
+- Settings… and Debugging… (the same window, see below);
 - Step aside;
 - Landscape;
 - Reverse sideways swipe;
@@ -63,6 +64,20 @@ A left click on the icon steps aside or comes back.
 | Meta+Ctrl+U (global) | step the overlay aside, or bring it back |
 | Ctrl+Alt+R | toggle portrait / landscape mapping |
 | Ctrl+Alt+Q | quit (or click the ✕ on the frame's top edge) |
+
+## Settings and debugging
+
+Settings are saved in `~/.config/ux-glass/settings.json`. Command-line options
+override them for one run; the tray toggles and Ctrl+Alt+R save to it too.
+
+| Tab | What's in it |
+|---|---|
+| General | landscape, reverse sideways swipe, Ctrl as Cmd, start on login (at once); phone frame and phone aspect (next start) |
+| Bluetooth | the advertised name (empty = the PC's Bluetooth name; Apply restarts the bridge), and the delay between reports (at once) |
+| Debugging | a one-line verdict; the helpers' state; the phone's link (**LE** works, **classic BR/EDR** doesn't), device and which inputs it turned on; the paired and connected Bluetooth devices; the bridge log (without per-report lines unless asked). Buttons: Refresh, Test pointer (a circle, never a tap), Release keys, Restart bridge, Open logs folder, Copy diagnostics (for a bug report) |
+
+When the link is classic, the tab shows the re-pair steps with the phone's
+address filled in. The tab refreshes every 2 s while it's open.
 
 Nothing is drawn over the screen except an error line when the bridge isn't
 reachable. The close button sits in the bezel's top edge; with `--no-frame` it
@@ -114,7 +129,7 @@ While ux-glass runs:
 ## Tests
 
 ```
-QT_QPA_PLATFORM=offscreen python3 -m unittest test_overlay test_services -v
+QT_QPA_PLATFORM=offscreen python3 -m unittest test_overlay test_services test_settings -v
 ```
 
 The tests run headless and cover:
@@ -123,6 +138,7 @@ The tests run headless and cover:
 - F1/F2;
 - the Help contents;
 - the bridge client's ordering and coalescing, against a stand-in socket;
+- settings, the diagnostics verdicts and the Settings window, against a fake bridge (`test_settings`);
 - the supervisor (`test_services`): start, stop, restart after a crash, giving
   up after repeated failures, a child that ignores SIGTERM, the single-instance
   lock and the login toggle, all with stand-in children.

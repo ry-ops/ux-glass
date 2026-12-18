@@ -115,7 +115,16 @@ class Service:
         if os.path.exists(self.log_path):
             os.replace(self.log_path, self.log_path + ".old")
 
+    def restart(self, argv=None):
+        """Stop and start again on purpose (e.g. new options): a fresh log, no failure counted."""
+        self.stop()
+        if argv is not None:
+            self.argv = argv
+        self.failures = []
+        self.start()
+
     def start(self):
+        self.stopping = False
         if not self.failures:
             self._rotate_log()            # a fresh run; restarts append to the same log
         out = open(self.log_path, "ab", buffering=0)
@@ -181,8 +190,11 @@ def uxplay_argv():
     return ["uxplay"]
 
 
-def bridge_argv():
-    return [sys.executable, "-u", os.path.join(ROOT, "bridge", "uxhid.py"), "--mode", "all"]
+def bridge_argv(name=""):
+    argv = [sys.executable, "-u", os.path.join(ROOT, "bridge", "uxhid.py"), "--mode", "all"]
+    if name:
+        argv += ["--name", name]
+    return argv
 
 
 # --- start on login (off by default) ---------------------------------------

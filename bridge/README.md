@@ -36,6 +36,13 @@ Nothing else on the host changes.
 
 ### If the phone is connected but clicks do nothing
 
+First look at ux-glass's tray › Debugging…, or `hidctl.py status`: its `link=`
+says which link the phone used to read the bridge. `LE` is right. `BR/EDR`
+means the phone runs the HID service over classic Bluetooth: it turns every
+input on, but iOS ignores the pointer, and the bridge log shows a `WARNING`.
+Re-pair as below. (A name of its own, via `--name`, doesn't help here: an iPhone
+that knows the PC keeps showing the PC's name, since both share one address.)
+
 Every report in the bridge log says `(not subscribed)`, and the log shows no
 `notify-on input-report-…` lines after the phone connects. Check the link type
 with `hcitool con`: the bridge needs an `LE` link. If only an `ACL` (classic) link
