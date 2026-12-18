@@ -306,6 +306,45 @@ class SettingsWindowTest(unittest.TestCase):
         self.assertFalse(ctx.restart_bridge())
 
 
+class TrayMenuWindowTest(unittest.TestCase):
+    """A left click on the tray opens the menu window; it never steps aside by itself."""
+
+    def setUp(self):
+        self.ov = overlay.Overlay(FakeBridge(), False, True, 1320 / 2868)
+        self.ov.show()
+        self.tray = ui.Tray(self.ov, app, None)
+
+    def tearDown(self):
+        self.tray.menu_win.hide()
+        self.tray.icon.hide()
+        self.ov.close()
+
+    def test_left_click_opens_menu_not_aside(self):
+        self.tray.on_activated(ui.QSystemTrayIcon.ActivationReason.Trigger)
+        self.assertTrue(self.tray.menu_win.isVisible())
+        self.assertTrue(self.ov.isVisible())
+        self.assertEqual(self.tray.menu_win.windowTitle(), "ux-glass menu")   # kwin-follow.js finds it by this
+
+    def test_rows_mirror_menu_and_pick_runs_action(self):
+        self.tray.menu_win.popup()
+        texts = [b.text() for b, _ in self.tray.menu_win.rows]
+        self.assertIn("Help", texts)
+        self.assertIn("Step aside", texts)
+        self.assertNotIn("Settings…", texts)                 # hidden without a context
+        aside = next(b for b, a in self.tray.menu_win.rows if a is self.tray.a_aside)
+        aside.click()
+        self.assertFalse(self.tray.menu_win.isVisible())
+        self.assertFalse(self.ov.isVisible())                 # stepped aside on purpose
+
+    def test_escape_closes(self):
+        from PyQt6.QtCore import QEvent, Qt as _Qt
+        from PyQt6.QtGui import QKeyEvent
+        self.tray.menu_win.popup()
+        self.tray.menu_win.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, _Qt.Key.Key_Escape,
+                                                   _Qt.KeyboardModifier.NoModifier))
+        self.assertFalse(self.tray.menu_win.isVisible())
+
+
 class ServiceRestartTest(unittest.TestCase):
     def test_restart_uses_new_argv_and_clears_failures(self):
         tmp = tempfile.TemporaryDirectory()

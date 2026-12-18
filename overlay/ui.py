@@ -490,8 +490,133 @@ class SettingsWindow(QDialog):
         super().hideEvent(ev)
 
 
+MENU_WINDOW_STYLE = f"""
+QWidget#menuwin {{ background: {BG}; border: 1px solid {G3}; border-radius: 8px; }}
+QPushButton {{ color: {TEXT}; background: transparent; border: none; border-radius: 5px;
+               padding: 6px 18px 6px 8px; text-align: left; }}
+QPushButton:hover, QPushButton:focus {{ background: {G2}; color: {WHITE}; outline: none; }}
+QPushButton:checked {{ color: {WHITE}; }}
+QLabel {{ color: {G5}; padding: 6px 18px 6px 30px; }}
+QFrame#sep {{ background: {G2}; }}
+"""
+
+
+def _check_icon(on, size=14):
+    """A tick for checked items, or blank of the same size, so all labels line up."""
+    pm = QPixmap(size, size)
+    pm.fill(Qt.GlobalColor.transparent)
+    if on:
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(QColor(WHITE), 1.8))
+        p.drawPolyline([QPointF(size * 0.18, size * 0.55), QPointF(size * 0.42, size * 0.78),
+                        QPointF(size * 0.84, size * 0.24)])
+        p.end()
+    return QIcon(pm)
+
+
+class MenuWindow(QWidget):
+    """The tray menu as a small window, for a left click on the tray icon. On Wayland
+    a popup menu can't open from a tray click (no input on any of our windows), so
+    this is a frameless window instead; kwin-follow.js puts it at the pointer. It
+    lists the menu's actions; a pick runs the action and closes it, as does Esc or
+    a click elsewhere."""
+
+    CAPTION = "ux-glass menu"                 # kwin-follow.js finds it by this and the pid
+
+    def __init__(self, menu, before_show=None):
+        super().__init__()
+        self.menu = menu
+        self.before_show = before_show
+        self.was_active = False
+        self.setWindowTitle(self.CAPTION)
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
+                            | Qt.WindowType.Tool)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setStyleSheet(MENU_WINDOW_STYLE)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.box = QWidget()
+        self.box.setObjectName("menuwin")
+        self.lay = QVBoxLayout(self.box)
+        self.lay.setContentsMargins(6, 6, 6, 6)
+        self.lay.setSpacing(0)
+        outer.addWidget(self.box)
+        self.rows = []
+        self.never_active = QTimer(self, singleShot=True, interval=8000)
+        self.never_active.timeout.connect(self._maybe_close)
+
+    def _build(self):
+        while self.lay.count():
+            w = self.lay.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
+        self.rows = []
+        from PyQt6.QtWidgets import QFrame
+        for a in self.menu.actions():
+            if not a.isVisible():
+                continue
+            if a.isSeparator():
+                holder = QWidget()
+                hl = QVBoxLayout(holder)
+                hl.setContentsMargins(8, 5, 8, 5)
+                sep = QFrame()
+                sep.setObjectName("sep")
+                sep.setFixedHeight(1)
+                hl.addWidget(sep)
+                self.lay.addWidget(holder)
+                continue
+            if not a.isEnabled():
+                self.lay.addWidget(QLabel(a.text()))
+                continue
+            b = QPushButton(_check_icon(a.isCheckable() and a.isChecked()), a.text())
+            b.setFlat(True)
+            b.clicked.connect(lambda _=False, a=a: self._pick(a))
+            self.lay.addWidget(b)
+            self.rows.append((b, a))
+
+    def _pick(self, action):
+        self.hide()
+        action.trigger()                      # a checkable action toggles, as in the menu
+
+    def popup(self):
+        if self.before_show:
+            self.before_show()
+        self._build()
+        self.adjustSize()
+        self.was_active = False
+        if self.isVisible():
+            self.hide()                       # shown again: KWin places it at the pointer anew
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        if self.rows:
+            self.rows[0][0].setFocus()
+        self.never_active.start()
+
+    def _maybe_close(self):
+        # never got focus (so a click elsewhere wouldn't close it) and not in use
+        if self.isVisible() and not self.isActiveWindow() and not self.underMouse():
+            self.hide()
+
+    def changeEvent(self, ev):
+        if ev.type() == ev.Type.ActivationChange:
+            if self.isActiveWindow():
+                self.was_active = True
+            elif self.was_active:
+                self.hide()                   # clicked elsewhere
+        super().changeEvent(ev)
+
+    def keyPressEvent(self, ev):
+        if ev.key() == Qt.Key.Key_Escape:
+            self.hide()
+            return
+        super().keyPressEvent(ev)
+
+
 class Tray:
-    """Panel icon; its menu holds Help, Settings, Step aside, Landscape and Quit."""
+    """Panel icon; its menu holds Help, Settings, Step aside, Landscape and Quit.
+    Right click: Plasma shows the menu itself. Left click: the same menu, as MenuWindow."""
 
     def __init__(self, overlay, app, ctx=None):
         self.overlay = overlay
@@ -520,6 +645,7 @@ class Tray:
             menu.addSeparator() if a is None else menu.addAction(a)
         menu.aboutToShow.connect(self.sync)
         self.icon.setContextMenu(menu)
+        self.menu_win = MenuWindow(menu, before_show=self.sync)
         self.icon.activated.connect(self.on_activated)
         self.icon.show()
 
@@ -537,8 +663,8 @@ class Tray:
         services.set_autostart(on)
 
     def on_activated(self, reason):
-        if reason == QSystemTrayIcon.ActivationReason.Trigger:        # left click
-            self.set_aside(self.overlay.isVisible())
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:        # left click: the menu
+            self.menu_win.popup()
 
     def show_help(self):
         if self.help is None:

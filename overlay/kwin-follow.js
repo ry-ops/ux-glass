@@ -9,7 +9,8 @@
 //   on each side and draws a rounded bezel. Dragging the bezel moves the overlay
 //   and the mirror follows it; resizing keeps the phone's aspect;
 // - global shortcut Meta+Ctrl+U steps the overlay aside.
-// It only changes these two windows' geometry, border and visibility.
+// - places the tray's left-click menu window at the pointer.
+// It only changes these windows' geometry, border and visibility.
 
 const OVERLAY_CAPTION = "ux-glass";
 const ASPECT = __ASPECT__;     // phone width / height as shown in the mirror
@@ -28,6 +29,27 @@ let origSent = false;
 function status(what) { print("UXOVL|" + what); }
 function isMirror(w) { return w && w.resourceClass == "GStreamer"; }
 function isOverlay(w) { return w && w.caption == OVERLAY_CAPTION && w.pid == OVERLAY_PID; }
+const MENU_CAPTION = "ux-glass menu";
+function isMenu(w) { return w && w.caption == MENU_CAPTION && w.pid == OVERLAY_PID; }
+
+// The tray's left-click menu is a small window (Wayland won't open a popup from a
+// tray click): put it at the pointer, opening up/left where the screen ends.
+function placeMenu(w) {
+    const c = workspace.cursorPos, g = w.frameGeometry;
+    let area = null;
+    try { area = workspace.clientArea(KWin.MaximizeArea, workspace.screenAt(c), workspace.currentDesktop); } catch (e) {}
+    if (!area) try { area = workspace.clientArea(KWin.MaximizeArea, w); } catch (e) {}
+    let x = c.x, y = c.y;
+    if (area) {
+        if (x + g.width > area.x + area.width) x = c.x - g.width;
+        if (y + g.height > area.y + area.height) y = c.y - g.height;
+        x = Math.min(Math.max(x, area.x), area.x + area.width - g.width);
+        y = Math.min(Math.max(y, area.y), area.y + area.height - g.height);
+    }
+    setGeo(w, x, y, g.width, g.height);
+    workspace.activeWindow = w;
+    status("menu|" + geo(w.frameGeometry));
+}
 function geo(g) { return Math.round(g.x) + "," + Math.round(g.y) + "," + Math.round(g.width) + "," + Math.round(g.height); }
 function interactive(w) { return w.move || w.resize; }
 
@@ -105,6 +127,11 @@ let watched = [];              // windows we wait on: Wayland clients may set th
 // mirror gets the full-height default; at load the person's size is kept.
 function track(w, fresh) {
     if (!w || w === mirror || w === overlay) return;
+    if (isMenu(w)) {
+        watched = watched.filter(function (x) { return x !== w; });
+        placeMenu(w);
+        return;
+    }
     if (isMirror(w) && mirror) return;           // one mirror at a time; another is taken when it goes
     if (!isMirror(w) && !isOverlay(w)) {
         if (watched.indexOf(w) < 0) {

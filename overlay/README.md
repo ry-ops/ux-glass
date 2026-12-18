@@ -57,7 +57,10 @@ The phone icon in the panel tray opens the menu:
 - Reverse sideways swipe;
 - Quit.
 
-A left click on the icon steps aside or comes back.
+A left click on the icon opens the same menu, at the pointer. (It's a small
+window that `kwin-follow.js` places there: Wayland doesn't let an app open a
+popup menu from a tray click. Esc or a click elsewhere closes it.) Step aside
+is in the menu, or Meta+Ctrl+U.
 
 | Key | Action |
 |---|---|
