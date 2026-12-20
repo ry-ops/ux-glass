@@ -178,7 +178,9 @@ def one_app() -> tuple[str, list[str], str]:
     """'ux-glass is one app. It starts and watches the other pieces:', its two pieces, and the
     paragraph about the frame and the tray."""
     intro, _ = sections()
-    m = re.search(r"(ux-glass is one app\..*?:)\n((?:- .*\n(?:  .*\n)*)+)\n(.+?)(?:\n\n|$)", intro, re.S)
+    # Bullet lines are matched one line at a time ([^\n]*, not .* under re.S): a "- " line or an
+    # indented "  " continuation, so no line can be read two ways (no exponential backtracking).
+    m = re.search(r"(ux-glass is one app\..*?:)\n((?:- [^\n]*\n(?:  [^\n]*\n)*)+)\n(.+?)(?:\n\n|$)", intro, re.S)
     need(m, "the README's 'one app' paragraph")
     return " ".join(m.group(1).split()), bullets(m.group(2)), " ".join(m.group(3).split())
 
